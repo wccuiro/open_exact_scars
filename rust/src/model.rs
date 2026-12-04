@@ -3,6 +3,8 @@
 //! H_I = Σ_j [ Σ_α ( a_α R_{j,j+1} σ^α_{j+2} + b_α σ^α_{j−1} R_{j,j+1} )
 //!           + Σ_{αβ} c_{αβ} σ^β_{j−1} R_{j,j+1} σ^α_{j+2} ],
 //! with the singlet projector R_{j,j+1} = (1 − σ_j·σ_{j+1}) / 4.
+//! Optional Dzyaloshinskii–Moriya term (Type II, periodic ring only): D·Σ_j S_j × S_{j+1}, S = σ/2. Each bond term
+//! maps the tower into the singlet sector; only the sum around the ring annihilates it.
 
 use std::collections::BTreeMap;
 use std::fs::{self, File};
@@ -26,6 +28,9 @@ pub struct Params {
     pub c: [[f64; 3]; 3],
     /// Site-dependent c: if set, c_bond[j] replaces c in the term on bond (j, j+1). Breaks translation.
     pub c_bond: Option<Vec<[[f64; 3]; 3]>>,
+    /// DM vector D = (D_x, D_y, D_z) of D·Σ_j S_j × S_{j+1} (0 by default; needs the periodic ring). Not in
+    /// `bond_terms`, so the Floquet circuit does not include it.
+    pub dm: [f64; 3],
     /// Periodic ring (needs L ≥ 4). Open chain: a term is kept only if all its sites exist.
     pub periodic: bool,
 }
@@ -40,6 +45,7 @@ impl Params {
             b: parameters::B,
             c: parameters::C,
             c_bond: None,
+            dm: [0.0; 3],
             periodic: parameters::PERIODIC,
         }
     }
@@ -76,8 +82,32 @@ pub fn hamiltonian_terms(p: &Params) -> Vec<(Pauli, f64)> {
     for j in 0..p.l {
         *terms.entry(Pauli::single(2, j)).or_insert(0.0) += p.h / 2.0;
     }
+    if p.dm != [0.0; 3] {
+        assert!(p.periodic, "the DM term annihilates the tower only on the periodic ring");
+        for j in 0..p.l {
+            for (string, coef) in dm_bond_terms(p, j) {
+                *terms.entry(string).or_insert(0.0) += coef;
+            }
+        }
+    }
     terms.remove(&Pauli::IDENTITY);
     terms.into_iter().filter(|&(_, coef)| coef != 0.0).collect()
+}
+
+/// The DM term of bond (j, j+1) on the ring, D·(S_j × S_k) = (1/4) Σ_α D_α (σ^β_j σ^γ_k − σ^γ_j σ^β_k),
+/// (α, β, γ) cyclic, k = j + 1 mod L; 6 strings (none if D = 0). Its sum over j is the DM part of `hamiltonian_terms`.
+pub fn dm_bond_terms(p: &Params, j: usize) -> Vec<(Pauli, f64)> {
+    let k = (j + 1) % p.l;
+    let mut terms = Vec::new();
+    for alpha in 0..3 {
+        let (beta, gam) = ((alpha + 1) % 3, (alpha + 2) % 3);
+        let d = p.dm[alpha] / 4.0;
+        if d != 0.0 {
+            terms.push((Pauli::single(beta, j).times_disjoint(Pauli::single(gam, k)), d));
+            terms.push((Pauli::single(gam, j).times_disjoint(Pauli::single(beta, k)), -d));
+        }
+    }
+    terms
 }
 
 /// The term of H_I on bond (j, j+1) (sites j − 1 … j + 2), Σ_α (a_α R σ^α_{j+2} + b_α σ^α_{j−1} R) + Σ c σ R σ,

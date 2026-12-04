@@ -1,0 +1,223 @@
+\section{Liouvillian spectrum at small $L$ (depolarizing noise)}
+\label{sec:lspec}
+
+This chapter looks at the spectrum of $\Lv$ itself, in the spirit of Mori's analysis (Sec.~\ref{sec:mori}): which eigenmodes carry the scar signal, how their rates depend on $L$, and what $A + B/L$ gives for one selected mode at every $\gamma$. The noise is depolarizing in the convention of Sec.~\ref{sec:kjma}, $\D(\rho) = \gamma\sum_j\sum_\alpha(\sigma^\alpha_j\rho\,\sigma^\alpha_j - \rho)$ (jumps $\sqrt\gamma\,\sigma^\alpha_j$, channel \texttt{xyz}): every Pauli factor decays at $4\gamma$, so $-4\gamma L \le \operatorname{Re}\lambda \le 0$, and the lower bound is reached in every run. $H$ is the baseline with random $c$ (seed 1), periodic chain, $L = 4, 5, 6$, $\gamma = 0.01$--$10$. Secs.~\ref{sec:lspec-gap} and \ref{sec:lspec-neel} compare the selected mode with the Liouvillian gap and with the mode selected from a z-N\'eel initial state; Sec.~\ref{sec:lspec-larger} lists the routes to larger $L$.
+
+\paragraph{Method and sizes.} \texttt{ed --channel xyz} builds $\Lv$ as a dense real $4^L \times 4^L$ matrix in the full Pauli basis and diagonalizes it with \texttt{dgeev} (right and left eigenvectors, MKL): $\approx 30$\,s at $L = 6$ (dimension 4096) on the laptop. $L = 7$ (dimension 16\,384) also runs, but it is left out here: all fits use $L \le 6$. $L = 8$ ($65\,536$, a dense matrix of 34\,GB before the eigenvectors) needs a cluster node (Sec.~\ref{sec:lspec-larger}). Every run has exactly one zero eigenvalue: the depolarizing channel has no dark states ($\sigma^x_j$ and $\sigma^y_j$ move $\ket{\uparrow\cdots\uparrow}$ out of itself), so $\rho_{\mathrm{ss}} = \mathds 1/2^L$ is the unique steady state.
+
+\subsection{Which modes carry the return fidelity}
+\label{sec:lspec-overlap}
+
+With the right and left eigenmatrices of Eq.~\eqref{eq:spectral}, the state from $\rho_0 = (\ket{-}\bra{-})^{\otimes L}$ is $\rho(t) = \rho_{\mathrm{ss}} + \sum_{k\ne 0} c_k R_k e^{\lambda_k t}$ with $c_k = \Tr(\tilde L_k^\dagger\rho_0)$, and the return fidelity is
+\begin{equation}
+F_0(t) = \Tr[\rho_0\,\rho(t)] = \sum_k o_k c_k\, e^{\lambda_k t}, \qquad o_k = \Tr(\rho_0 R_k).
+\label{eq:lspec-fidelity}
+\end{equation}
+(This is the overlap with the fixed initial state, not with the precessing product state of reference~1: $F_0$ revives at $t = 2\pi m/h$.) The weight $o_k c_k$ does not depend on the normalization of $R_k$. Checks in every run: $\lvert\sum_k o_k c_k - 1\rvert \le 3\times10^{-14}$ ($F_0(0) = \Tr\rho_0^2 = 1$), and $F_0(t)$ from Eq.~\eqref{eq:lspec-fidelity} equals the direct evolution to $10^{-13}$ for $t \le 5$. Within a cluster of degenerate eigenvalues the left vectors are biorthonormalized first. $\mathcal W_k = \lVert\Ptow R_k\Ptow\rVert^2/\lVert R_k\rVert^2$ (Frobenius norms) is the tower weight of a mode.
+
+Fig.~\ref{fig:lspec-overlap} ($L = 6$): the steady state carries $2^{-L} = 1/64$. A few tower modes carry the rest. They sit at $\operatorname{Im}\lambda \approx nh$ (the tower spacings), at $\gamma = 0.01$ with $\mathcal W_k = 0.97$--$1.00$ for the oscillating ones. The largest pair is $\lambda = -0.1058 \pm 1.0012\,i$ ($\lvert o_kc_k\rvert = 0.161$ each). Two real modes, $-0.0987$ and $-0.1112$ ($0.088$, $0.064$), have $\mathcal W_k \approx 0.7$. At $\gamma = 0.1$ the same pattern has tower weights $0.63$--$0.93$, and the largest pair is $-0.983 \pm 1.037\,i$ ($0.163$). The thousands of bulk modes ($\mathcal W_k \approx 0$) have weights below $10^{-2}$. With $L$ (Fig.~\ref{fig:lspec-logoverlap}, $\frac1L\ln\lvert o_kc_k\rvert$ at $\gamma = 0.01$) the steady state stays at $-\ln 2$. The largest pair rises from $-0.402$ ($L = 4$) to $-0.305$ ($L = 6$), i.e.\ its weight falls more slowly than $2^{-L}$. The bulk forms a cloud below $\approx -1.5$ at $L = 6$.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.85\textwidth]{overlap_spectrum_L6_chxyz_g0.1_g0.01.png}
+\caption{Fidelity weights $\lvert o_kc_k\rvert$ of Eq.~\eqref{eq:lspec-fidelity} against $\operatorname{Re}\lambda_k$ (left) and $\operatorname{Im}\lambda_k$ (right), $L = 6$, depolarizing noise, $\gamma = 0.1$ (top) and $0.01$ (bottom). Colour: tower weight $\mathcal W_k$. Circles: the $2L$ decaying modes with the largest weight. Star: steady state. Dashed: the tower frequencies $nh$ (\texttt{plot\_overlap\_spectrum.py}, \texttt{data/spectrum\_L6\_chxyz\_g<$\gamma$>.csv}).}
+\label{fig:lspec-overlap}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.85\textwidth]{log_overlap_L4_L6_g0.01.png}
+\caption{As Fig.~\ref{fig:lspec-overlap}, but $\frac1L\ln\lvert o_kc_k\rvert$ for $L = 4$ (top) and $L = 6$ (bottom), $\gamma = 0.01$. Dotted: $-\ln 2$, the steady state for every $L$. Weights below $e^{-6.5L}$ are cut (\texttt{plot\_overlap\_spectrum.py --obs log-overlap}).}
+\label{fig:lspec-logoverlap}
+\end{figure}
+
+\subsection{Singlet content of each mode}
+\label{sec:lspec-singlet}
+
+$\sum_i R_{i,i+1}$ is $0$ on the tower and $L/4$ in $\rho_{\mathrm{ss}}$. Each term of $\rho(t)$ shifts it. For a real mode let $\Delta\rho_j = c_jR_j$; for a pair $\lambda_j, \lambda_j^*$ ($\operatorname{Im}\lambda_j > 0$) let $\Delta\rho_j = c_jR_j + c_j^*R_j^\dagger$ (Hermitian). Then
+\begin{equation}
+\bar R_j = \Tr\Bigl[(\rho_{\mathrm{ss}} + \Delta\rho_j)\sum_i R_{i,i+1}\Bigr] = \frac L4 + m_j\operatorname{Re}\Bigl[c_j\Tr\Bigl(R_j\sum_i R_{i,i+1}\Bigr)\Bigr],
+\label{eq:lspec-singlet}
+\end{equation}
+with $m_j = 1$ for a real mode and $2$ for a pair. The sign and size of $\Delta\rho_j$ are fixed by $\rho_0$, not chosen by hand. The terms sum to $\Tr(\rho_0\sum_iR_{i,i+1}) = 0$; this holds to $3\times10^{-13}$, and $\langle\sum_i R_{i,i+1}\rangle(t)$ from the modes equals the direct evolution to $3\times10^{-14}$ for $t \le 5$. A single term need not be a physical state: $\bar R_j$ can exceed $L/4$, and at $L = 6$ it reaches $1.94$.
+
+Fig.~\ref{fig:lspec-singlet} ($\gamma = 0.01$): almost every mode leaves $\sum_iR_{i,i+1}$ at $L/4$. At $L = 4$ a single real mode deviates by more than $10^{-2}$: $\lambda = -0.08 = -8\gamma$, with $\bar R_j = 0$ to $2\times10^{-13}$. At $L = 6$, 14 modes or pairs deviate (4 of them pairs). The lowest is the real mode $\lambda = -0.0987 = -9.87\gamma$ with $\bar R_j = 0.185$, which is also the real mode with the largest fidelity weight in Fig.~\ref{fig:lspec-overlap}(c).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.85\textwidth]{decomp_singlet_L4_L6_g0.01.png}
+\caption{$\bar R_j$ of Eq.~\eqref{eq:lspec-singlet} for every real mode and every pair (once, $\operatorname{Im}\lambda \ge 0$) against $\operatorname{Re}\lambda$ (left) and $\lvert\operatorname{Im}\lambda\rvert$ (right), $L = 4$ (top) and $6$ (bottom), $\gamma = 0.01$. Dotted: $L/4$. Colours and circles as in Fig.~\ref{fig:lspec-overlap} (\texttt{plot\_overlap\_spectrum.py --obs decomp}).}
+\label{fig:lspec-singlet}
+\end{figure}
+
+\subsection{The minimum-singlet mode against $L$ and $\gamma$}
+\label{sec:lspec-min}
+
+At every $(L, \gamma)$ let $j^*$ be the mode (or pair) with the smallest $\bar R_j$: the term of $\rho(t)$ that moves $\rho$ furthest towards the tower. It is a real mode at every $L = 4, 5, 6$ and every $\gamma = 0.01$--$10$. Its rate is extrapolated with an unweighted fit $\operatorname{Re}\lambda_{j^*}(L) = A + B/L$ over $L = 4, 5, 6$, so $A$ estimates $\operatorname{Re}\lambda_\infty$ (Fig.~\ref{fig:lspec-min}):
+
+\begin{center}
+\begin{tabular}{lcccccccc}
+\hline
+$\gamma$ & $0.01$ & $0.05$ & $0.1$ & $0.2$ & $0.5$ & $1$ & $2$ & $10$ \\
+\hline
+$\operatorname{Re}\lambda_{j^*}/\gamma$, $L = 5$ & $-8.28$ & $-8.27$ & $-8.25$ & $-8.21$ & $-8.13$ & $-8.06$ & $-8.02$ & $-8.001$ \\
+$\operatorname{Re}\lambda_{j^*}/\gamma$, $L = 6$ & $-9.87$ & $-9.59$ & $-9.36$ & $-9.04$ & $-8.49$ & $-8.18$ & $-8.10$ & $-8.005$ \\
+$A/\gamma$ & $-13.05$ & $-12.32$ & $-11.71$ & $-10.85$ & $-9.37$ & $-8.52$ & $-8.28$ & $-8.01$ \\
+\hline
+\end{tabular}
+\end{center}
+
+\begin{itemize}
+\item \textbf{$L = 4$ is exact and special:} $\lambda_{j^*} = -8\gamma$ and $\bar R_{j^*} = 0$ (to $2\times10^{-12}$) at every $\gamma$. This mode has no singlet weight at all, and $8\gamma$ is the decay rate of a Pauli string on two sites.
+\item \textbf{$L = 5, 6$:} $\bar R_{j^*}$ grows with $\gamma$ up to $\gamma \approx 1$ ($0.31$ and $0.18$ at $\gamma = 0.01$ for $L = 5$, $6$), then stays near $0.57$ and $0.75$. The rate is faster than $8\gamma$ and grows with $L$ at fixed $\gamma$. All sizes approach $-8\gamma$ at large $\gamma$.
+\item \textbf{Extrapolation:} $\lvert A\rvert$ is nearly linear in $\gamma$ (Fig.~\ref{fig:lspec-min}c), but the slope changes: $A/\gamma$ goes from $-13.05$ at $\gamma = 0.01$ to $-8.01$ at $\gamma = 10$. The change is fastest around $\gamma \approx 0.1$--$1$. Within $L \le 6$ this mode's extrapolated rate therefore vanishes $\propto\gamma$ as $\gamma \to 0$: there is no sign of a finite limit (a Ruelle--Pollicott resonance in Mori's sense). Three sizes, with $L = 4$ exactly at $-8\gamma$, do not test the $L \to \infty$ limit, so this is a description of $L \le 6$, not an answer to Sec.~\ref{sec:mori}.
+\end{itemize}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.92\textwidth]{min_singlet_notes.png}
+\caption{Minimum-singlet mode $j^* = \arg\min_j\bar R_j$, depolarizing noise, $\gamma = 0.01$--$10$ (colour). (a)~$\bar R_{j^*}$ against $1/L$. (b)~$\operatorname{Re}\lambda_{j^*}/\gamma$ against $1/L$; dashed: $A + B/L$ over $L = 4, 5, 6$, continued to $1/L = 0$. (c)~$\lvert A\rvert$ against $\gamma$ on linear axes; dotted: $8\gamma$. (d)~$A/\gamma$ against $\gamma$; dotted: $-8$ (\texttt{plot\_scripts/fit\_min\_singlet\_mode.py}, \texttt{data/min\_singlet\_modes.csv}, \texttt{min\_singlet\_thermodynamic\_fits.csv}).}
+\label{fig:lspec-min}
+\end{figure}
+
+\subsection{The Liouvillian gap}
+\label{sec:lspec-gap}
+
+The minimum-singlet mode is not the slowest mode. The gap, the mode with the largest $\operatorname{Re}\lambda \ne 0$ (\texttt{fit\_min\_singlet\_mode.py --gap}), is real at every $L = 4, 5, 6$ and $\gamma \ge 0.01$ and carries almost no singlet weight: $\lvert\bar R - L/4\rvert \le 0.015$ at every $(L, \gamma)$ (at $L = 6$, $\gamma = 0.1$ it is the right-most point of Fig.~\ref{fig:lspec-init}, $\operatorname{Re}\lambda = -0.560$). Fig.~\ref{fig:lspec-gap} shows $\lvert\operatorname{Re}\lambda\rvert$ on linear axes, not divided by $\gamma$, and its excess over $4\gamma$, the rate of a one-site Pauli string:
+\begin{itemize}
+\item \textbf{Small $\gamma$:} the rate is linear in $\gamma$ with a slope above $4$: $\operatorname{Re}\lambda/\gamma = -5.11$, $-5.49$, $-6.48$ ($L = 4, 5, 6$) at $\gamma = 0.01$.
+\item \textbf{Crossover:} the excess $\lvert\operatorname{Re}\lambda\rvert - 4\gamma$ peaks at $\gamma = 0.2$ ($0.153$, $0.157$, $0.185$). It is at most $0.25$ on a scale of $40$, so the top panel looks straight.
+\item \textbf{Large $\gamma$:} the excess falls as $1/\gamma$: $\gamma(\lvert\operatorname{Re}\lambda\rvert - 4\gamma) = 0.105$, $0.127$, $0.157$ at $\gamma = 10$, within $4\,\%$ of its value at $\gamma = 5$. So $\lvert\operatorname{Re}\lambda\rvert \approx 4\gamma + a_L/\gamma$.
+\item \textbf{Size:} the excess is largest at $L = 6$ at every $\gamma$. Up to $L = 6$ the bend grows with $L$; it does not shrink.
+\end{itemize}
+Both limits are linear in $\gamma$, with different slopes. For $\gamma \gg \lVert H\rVert$ the modes are Pauli strings, decaying at $4\gamma$ times the number of non-identity sites, and $H$ shifts them at second order, $\propto\lVert H\rVert^2/\gamma$. For $\gamma \to 0$ the real modes with $\operatorname{Re}\lambda \propto \gamma$ are, to zeroth order, combinations of the populations $\dyad{n}{n}$ of the eigenstates of $H$: these span the kernel of $-i[H, \cdot]$, since $H$ has no degenerate levels. Their rates are $\gamma$ times eigenvalues of the rate matrix of the dissipator between eigenstates of $H$, and the slopes exceed $4$ because an eigenstate population is spread over many Pauli strings. The excess peaks in the crossover $\gamma \approx 0.2$--$1$ between the two regimes.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.5\textwidth]{gap_linear.png}
+\caption{Liouvillian gap (slowest mode with $\lambda \ne 0$), depolarizing noise, $L = 4, 5, 6$, $\gamma = 0.01$--$10$. Top: $\lvert\operatorname{Re}\lambda\rvert$ against $\gamma$, linear axes; dotted: $4\gamma$. Bottom: $\lvert\operatorname{Re}\lambda\rvert - 4\gamma$ (\texttt{plot\_gap\_linear.py gap:4}, \texttt{data/gap\_modes.csv} from \texttt{fit\_min\_singlet\_mode.py --gap}).}
+\label{fig:lspec-gap}
+\end{figure}
+
+\subsection{A second initial state: z-N\'eel}
+\label{sec:lspec-neel}
+
+The eigenvalues and eigenmatrices do not depend on $\rho_0$; only the $c_j$ do. \texttt{ed --init neel} repeats every run of this chapter from $\rho_0 = \dyad{\uparrow\downarrow\cdots}{\uparrow\downarrow\cdots}$ at $L = 4$ and $6$; the z-N\'eel state needs even $L$ on the ring. On every bond $\ket{\uparrow\downarrow}$ is half singlet and half triplet, so $\langle R_{i,i+1}\rangle = \frac12$ and $\Tr(\rho_0\sum_iR_{i,i+1}) = L/2$. The terms of Eq.~\eqref{eq:lspec-singlet} therefore add up to $+L/4$ above the steady state, where for $\ket{-}^{\otimes L}$ they add up to $-L/4$: $\langle\sum_iR_{i,i+1}\rangle$ relaxes down to $L/4$, not up. The checks of Secs.~\ref{sec:lspec-overlap} and \ref{sec:lspec-singlet} pass in all 32 runs ($L = 4, 6$, 16 values of $\gamma$). At $L = 6$, $\gamma = 0.1$: $\sum_k o_kc_k = 1$ to $6\times10^{-15}$; the terms add up to $\Tr(\rho_0\sum_iR_{i,i+1})$ to $4\times10^{-15}$; $F_0(t)$ and $\langle\sum_iR_{i,i+1}\rangle(t)$ from the modes equal the direct evolution to $10^{-14}$ for $t \le 5$.
+
+Fig.~\ref{fig:lspec-init} compares the two states at $L = 6$, $\gamma = 0.1$:
+\begin{itemize}
+\item \textbf{$\ket{-}^{\otimes L}$:} 90 of the 2070 modes and pairs deviate from $L/4$ by more than $10^{-2}$. The smallest $\bar R_j$ is $0.339$, on the real mode $-0.936 = -9.36\gamma$. The largest is $1.75$, on the real mode $-1.153$.
+\item \textbf{z-N\'eel:} 194 deviate, most of them upwards. The largest $\bar R_j$ is $2.09$, on the same real mode at $-1.153$. The smallest is only $1.385$, on the pair $-1.768 \pm 5.96\,i$.
+\end{itemize}
+Which mode is extreme therefore depends on $\rho_0$. For a state that starts above $L/4$, the mode that carries the relaxation is the maximum of $\bar R_j$, not the minimum.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.85\textwidth]{singlet_init_L6_g0.1.png}
+\caption{$\bar R_j$ of Eq.~\eqref{eq:lspec-singlet} for the same spectrum and two initial states, $L = 6$, $\gamma = 0.1$, depolarizing noise: $\ket{-}^{\otimes L}$ (top) and z-N\'eel (bottom), against $\operatorname{Re}\lambda_j$ (left) and $\lvert\operatorname{Im}\lambda_j\rvert$ (right). Star: steady state; triangle: smallest $\bar R_j$; dotted: $L/4$ (\texttt{plot\_singlet\_init.py}, \texttt{data/spectrum\_L6\_chxyz\_g0.1[\_initneel].csv}).}
+\label{fig:lspec-init}
+\end{figure}
+
+\paragraph{The maximum for $\ket{-}^{\otimes L}$ is ill-defined.} With $c_j$ from the scar state, the mode with the largest $\bar R_j$ is not a well-defined selection (Fig.~\ref{fig:lspec-ambiguity}):
+\begin{itemize}
+\item \textbf{$L = 4$:} the runner-up carries more than $0.4$ of the maximum's weight at nearly every $\gamma$. All positive weights together stay below $0.07$, against $-1$ on the minimum-singlet mode.
+\item \textbf{$L = 5$:} the runner-up is below $0.4$ only at $\gamma \le 0.1$ and $\gamma \ge 3$.
+\item \textbf{$L = 6$:} the runner-up is below $0.4$ only at $\gamma \le 0.05$. At $\gamma = 0.2$--$1$ the maximum holds only $3$--$6\,\%$ of the positive weight.
+\end{itemize}
+The maximum is then one mode picked out of a crowd. The selected mode changes between rate families from one $\gamma$ to the next, and $A + B/L$ scatters (even $A > 0$ at some $\gamma$), so this selection is not used. The minimum has no such problem: at $L = 4$ it is a single mode with $\bar R = 0$ (Sec.~\ref{sec:lspec-min}).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{singlet_weights_ambiguity_notes.png}
+\caption{How well the maximum-singlet mode is defined, $c_j$ from $\ket{-}^{\otimes L}$, depolarizing noise, $L = 4, 5, 6$. Weights $w_j = \bar R_j - L/4$ (steady state excluded). Left: weight of the runner-up over that of the maximum (dotted: $0.4$). Middle: share of $\Sigma w_+$, the sum of all positive weights, held by the maximum. Right: $\Sigma w_+$ (\texttt{plot\_singlet\_weights.py --notes}).}
+\label{fig:lspec-ambiguity}
+\end{figure}
+
+\paragraph{The maximum for z-N\'eel is well defined.} With $c_j$ from the z-N\'eel state (Fig.~\ref{fig:lspec-neel}, right; \texttt{fit\_min\_singlet\_mode.py --max --init neel}):
+\begin{itemize}
+\item \textbf{$L = 6$:} the maximum is a clear winner at every $\gamma$ (runner-up $0.20$--$0.60$ of its weight) and is always a real mode.
+\item \textbf{$L = 4$:} the two largest weights are both at $\approx -8\gamma$: the selected mode at $-8.08\gamma$ to $-8.00\gamma$, the runner-up exactly at $-8\gamma$. The runner-up carries $0.52$ of the weight ($0.96$ at $\gamma = 1$), but the rate does not depend on which of the two is picked.
+\end{itemize}
+The two states share their slow real modes. At $L = 6$ and $\gamma \le 0.1$, the N\'eel maximum is the mode that is also the scar's maximum ($-12.19\gamma$ at $\gamma = 0.01$). The N\'eel runner-up is the scar's minimum ($-9.87\gamma$), and it is again the runner-up at $\gamma = 0.5$ and $1$. $\operatorname{Re}\lambda/\gamma$ at $L = 6$:
+
+\begin{center}
+\begin{tabular}{lcccccc}
+\hline
+$\gamma$ & $0.01$ & $0.1$ & $0.5$ & $1$ & $2$ & $10$ \\
+\hline
+$\ket{-}^{\otimes L}$, minimum & $-9.87$ & $-9.36$ & $-8.49$ & $-8.18$ & $-8.10$ & $-8.005$ \\
+z-N\'eel, maximum & $-12.19$ & $-11.53$ & $-10.00$ & $-10.03$ & $-9.02$ & $-8.055$ \\
+\hline
+\end{tabular}
+\end{center}
+
+On linear axes (Fig.~\ref{fig:lspec-neel}, bottom), with the excess over $8\gamma$, the rate of a two-site Pauli string:
+\begin{itemize}
+\item \textbf{Scar minimum:} $L = 4$ sits exactly on $8\gamma$. At $L = 5$ the excess peaks at $0.064$ ($\gamma = 0.5$). At $L = 6$ it peaks at $0.247$ ($\gamma = 0.5$), drops to $0.184$ at $\gamma = 1$, and is back up to $0.209$ at $\gamma = 2$. At $\gamma \ge 1$ the runner-up carries $0.71$--$0.86$ of the minimum's weight, at a rate within $0.17\gamma$ ($\gamma = 1$) and $0.05\gamma$ ($\gamma \ge 2$), and which of the two is lower changes between $\gamma = 1$ and $2$. From $\gamma = 2$ on the excess follows one $1/\gamma$ tail: $\gamma\times$excess $= 0.418$, $0.439$, $0.451$, $0.457$ at $\gamma = 2, 3, 5, 10$ ($0.086$ at $L = 5$, $\gamma = 10$).
+\item \textbf{N\'eel maximum:} at $L = 6$ the excess rises to $2.03$ at $\gamma = 1$--$2$, eight times the scar's peak. Between $\gamma = 1$ and $2$, $\bar R$ of the selected mode jumps from $2.00$ to $2.85$, so the selection probably moves to another mode there. Above that comes a $1/\gamma$ tail: $\gamma\times$excess $= 5.06$, $5.46$, $5.53$ at $\gamma = 3, 5, 10$. At $L = 4$ the excess stays at or below $0.018$.
+\item \textbf{Both:} like the gap, both rates go from a slope above $8$ at small $\gamma$ to $8\gamma + b_L/\gamma$ at large $\gamma$. At $L = 6$ the N\'eel maximum decays faster than the scar minimum at every $\gamma$.
+\end{itemize}
+Both selected modes are real, and at fixed $L \le 6$ both rates vanish $\propto\gamma$ as $\gamma \to 0$. So they describe how the dissipator moves weight between eigenstates of $H$ (see Sec.~\ref{sec:lspec-gap}), not the dephasing by $H$. The N\'eel signal $s_z$ itself decays at its finite closed-system rate as $\gamma \to 0$ (Sec.~\ref{sec:mori}). With only two even sizes there is no $1/L$ extrapolation for the N\'eel maximum.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.92\textwidth]{min_singlet_max_singlet_initneel_linear.png}
+\caption{Left: minimum-singlet mode, $c_j$ from $\ket{-}^{\otimes L}$, $L = 4, 5, 6$. Right: maximum-singlet mode, $c_j$ from z-N\'eel, $L = 4, 6$. Depolarizing noise, $\gamma = 0.01$--$10$. Top: $\lvert\operatorname{Re}\lambda\rvert$ against $\gamma$, linear axes; dotted: $8\gamma$. Bottom: $\lvert\operatorname{Re}\lambda\rvert - 8\gamma$ (\texttt{plot\_gap\_linear.py min\_singlet:8 max\_singlet\_initneel:8}, \texttt{data/min\_singlet\_modes.csv}, \texttt{max\_singlet\_initneel\_modes.csv}).}
+\label{fig:lspec-neel}
+\end{figure}
+
+\subsection{One pair as a physical state}
+\label{sec:lspec-pair}
+
+Single modes are not states, so it is worth checking that one of them can be prepared and seen decaying on its own. Take the oscillating pair with the largest fidelity weight ($\operatorname{Im}\lambda \approx h$). Its Hermitian part $X = c R + c^*R^\dagger$ is traceless, so $\rho(0) = \mathds 1/2^L + sX$ is a state if $s \le 1/(2^L\lvert x_{\min}\rvert)$, where $x_{\min}$ is the smallest eigenvalue of $X$. With $s$ at half that bound the smallest eigenvalue of $\rho(0)$ is $2^{-(L+1)}$. This $\rho(0)$ is evolved with the full Lindbladian (\texttt{ed --single-pair 1}, propagator in the Pauli basis, 64 steps per period, two periods). At every step the trace, the smallest eigenvalue and $F_0(t)$ are checked against the single-mode prediction $F_0(t) = 2^{-L} + 2s\,e^{\operatorname{Re}\lambda\,t}\operatorname{Re}(o\,c\,e^{i\operatorname{Im}\lambda\,t})$: the trace stays $1$ exactly, the smallest eigenvalue never drops below $2^{-(L+1)}$, and $F_0$ follows the prediction to $5\times10^{-15}$. The rate fitted to $\ln\lvert F_0 - 2^{-L}\rvert$ at $t = 0$, one and two periods equals $-\operatorname{Re}\lambda$ to a relative $10^{-11}$ (Fig.~\ref{fig:lspec-pair}):
+
+\begin{center}
+\begin{tabular}{lccc}
+\hline
+$\Gamma/\gamma$ & $L = 4$ & $L = 5$ & $L = 6$ \\
+\hline
+$\gamma = 0.1$ & $6.91$ & $8.33$ & $9.83$ \\
+$\gamma = 0.01$ & $7.00$ & $8.78$ & $10.58$ \\
+\hline
+\end{tabular}
+\end{center}
+
+At $\gamma = 0.01$, $\Gamma/(L\gamma) = 1.750$, $1.756$, $1.763$: the strongest pair decays at a rate close to $\frac74\gamma L$, i.e.\ it grows $\propto L$, like the first-order tower rates of the $\sigma^z$ case (Sec.~\ref{sec:theory-weak}). So $\frac1L\ln\lvert\Delta F_0(t)/\Delta F_0(0)\rvert$ is almost the same for the three sizes (Fig.~\ref{fig:lspec-pair}, bottom right).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.85\textwidth]{single_pair_fidelity_notes.png}
+\caption{One oscillating pair prepared as a physical state $\mathds 1/2^L + s(cR + c^*R^\dagger)$ and evolved with the full Lindbladian, depolarizing noise, $\gamma = 0.1$ (left) and $0.01$ (right). Top: return fidelity $F_0(t)$ against time in periods $2\pi/\operatorname{Im}\lambda$; dotted: $2^{-L}$. Bottom: $\frac1L\ln\lvert\Delta F_0(t)/\Delta F_0(0)\rvert$, $\Delta F_0 = F_0 - 2^{-L}$, at whole periods (\texttt{plot\_single\_pair\_fidelity.py --notes}, \texttt{data/single\_pair/xyz\_seed1\_periodic/}).}
+\label{fig:lspec-pair}
+\end{figure}
+
+\subsection{Towards larger $L$}
+\label{sec:lspec-larger}
+
+Both selections are now well defined: the scar minimum at $L = 4, 5, 6$ and the z-N\'eel maximum at $L = 4, 6$. The limit is the size. The selection needs the signed weight $w_j = \bar R_j - L/4$ of every mode, i.e.\ left and right eigenvectors, and the selected mode is not the slowest one: at $L = 6$, $\gamma = 0.1$ the gap is at $-5.60\gamma$, the scar minimum at $-9.36\gamma$ and the N\'eel maximum at $-11.53\gamma$. There are three routes.
+\begin{enumerate}
+\item \textbf{Dense ED to $L = 8$.} \texttt{ed} needs $3\cdot8\cdot16^L$\,B (the matrix and both eigenvector sets):
+  \begin{itemize}
+  \item $L = 7$: $6.4$\,GB, $\approx 22$\,min per $\gamma$ on the laptop.
+  \item $L = 8$: $103$\,GB.
+  \item $L = 9$: $1.6$\,TB, out of reach.
+  \end{itemize}
+  Since 2026-12-02 \texttt{ed} uses MKL's 64-bit-integer (ILP64) interface; the $L = 8$ matrix has $2^{32}$ elements. The Leonardo generator \texttt{data/bashes/ed\_dense/make\_ed\_jobs.sh} plans one $\gamma$ per node: $L = 7$ in 2\,h and 64\,GB, $L = 8$ in 24\,h and 480\,GB. It has not been run. The $L = 8$ time is a projection, $64\times$ the $L = 7$ time ($23.5$\,h from the laptop $L = 7$ time), so $L = 7$ should be timed on a node first. $L = 8$ gives the N\'eel curve its third size. \texttt{ed} takes one \texttt{--init} per run; computing $c_j$ for both initial states from the same left eigenvectors would save the second diagonalization (not implemented). Suggested first values: $\gamma = 0.1$, $1$, $10$; $\gamma = 1$ is where the N\'eel excess is largest at $L = 6$.
+\item \textbf{Targeted eigensolver, $L = 10$ and beyond.} Arnoldi or shift-invert iteration around a target $\operatorname{Re}\lambda$, with the matrix-free $\Lv$ in the Pauli basis (\texttt{liouville.rs}, full basis up to $L = 14$), gives left and right eigenvectors of the modes in a window, and $w_j$ for each. There are two risks. A winner outside the window is missed. And the selected modes are real modes inside a dense band of real modes: in the $\sigma^z$ case, CLIK at $L = 6$ left some real bulk modes at $10^{-3}$--$10^{-2}$ (Sec.~\ref{sec:tn-results}).
+\item \textbf{Singlet time trace, $L = 10$ and beyond.} The relaxation of the singlet sum from initial state $a$ is
+\begin{equation}
+\Bigl\langle\sum_i R_{i,i+1}\Bigr\rangle_a(t) - \frac L4 = \sum_j m_j\operatorname{Re}\Bigl[c_{a,j}\Tr\Bigl(R_j\sum_iR_{i,i+1}\Bigr)e^{\lambda_jt}\Bigr],
+\label{eq:lspec-trace}
+\end{equation}
+summed over real modes and pairs, without the steady state. At $t = 0$ the amplitudes are the $w_j$ that select the modes. A joint fit of the two traces, with common $\lambda_j$ and separate amplitudes, gives the selected modes without diagonalizing $\Lv$. \texttt{states} already writes the trace (\texttt{--channel xyz --sum-r 1}, \texttt{--state minus-x} and \texttt{neel}; exact $\rho$ in the full Pauli basis up to $L = 14$). Trajectories reach larger $L$, with statistical noise. A single adjoint evolution $e^{\Lv^\dagger t}\sum_iR_{i,i+1}$ would give both traces at once.
+
+  The hard case is visible already at $L = 6$. For $\ket{-}^{\otimes L}$ the positive weights add up to $1$--$5$ at $\gamma = 0.2$--$2$ (Fig.~\ref{fig:lspec-ambiguity}, right), against a net $-L/4$. The scar minimum and its runner-up differ by at most $0.17\gamma$ at $\gamma \ge 1$. So the trace is a sum of large cancelling terms with close rates. Suggested order:
+  \begin{itemize}
+  \item At $L = 6$: does the fit return the scar minimum and the N\'eel maximum, with their weights, without being told them, and stably under changes of the time window and sampling step?
+  \item At $L = 8$: compare with dense ED.
+  \item Only then: $L = 10$ and beyond.
+  \end{itemize}
+\end{enumerate}
+
+% keep the figures of this chapter inside it
+\clearpage

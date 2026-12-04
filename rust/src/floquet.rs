@@ -35,6 +35,10 @@
 //!   the trajectory average is F^N ρ(0) for any dt, up to statistical error only. Cost per step and trajectory:
 //!   L · 16 complex multiply-adds per amplitude (64 L 2^L real), memory 16 B · 2^L.
 //!
+//! Open chain (`Params::periodic == false`, 2026-11-30): 4 layers for any L, only the blocks inside the chain
+//! (k = 0 … L − 4); the edge bonds (0, 1), (L − 2, L − 1) have no gate. In the bulk the same gates in the same order as
+//! the ring with 4 | L. `step_gates` exports the gates (MPS codes).
+//!
 //! Before 2026-11-25 (commit f223cc3, "old protocol", data in data/non_used_data/floquet_old_protocol/): n = the
 //! smallest disjoint spacing (L = 14: 5 layers, not a shift pattern), field and noise first, folded into the first gate
 //! of every site. Both protocols keep the γ = 0 scar exact; they differ at O(dt) elsewhere.
@@ -80,11 +84,14 @@ struct Block {
 }
 
 /// The blocks in the order of application (layer d first, layer 1 last) and the number of layers d.
+/// Open chain (`params.periodic == false`, since 2026-11-30): d = 4 for any L ≥ 4 and only the blocks inside the chain,
+/// k = 0 … L − 4 (layer ℓ: k ≡ ℓ − 1 mod 4); the bonds (0, 1) and (L − 2, L − 1), whose blocks would cross the ends,
+/// have no gate. Every gate keeps the tower, so the γ = 0 scar is exact as on the ring.
 fn schedule(params: &Params, dt: f64) -> (usize, Vec<Block>) {
     let l = params.l;
-    assert!(params.periodic, "floquet: periodic chain only");
-    let layers = layer_count(l);
-    let order: Vec<usize> = (1..=layers).rev().flat_map(|layer| layer_starts(l, layer)).collect();
+    let (layers, end) = if params.periodic { (layer_count(l), l) } else { (4, l.checked_sub(3).filter(|&e| e >= 1).expect("open chain: L ≥ 4")) };
+    // ring: the same starts as layer_starts(l, layer)
+    let order: Vec<usize> = (1..=layers).rev().flat_map(|layer| (layer - 1..end).step_by(layers)).collect();
     // field and noise last: those of site s go into the last gate applied that contains s
     let mut folded = vec![false; l];
     let mut fold = vec![[false; 4]; order.len()];
@@ -106,15 +113,30 @@ fn schedule(params: &Params, dt: f64) -> (usize, Vec<Block>) {
 /// w = e^{−i (h/2) dt Σ_{q folded} σᶻ_q} · e^{−i h_k dt} on the 4 local qubits (the field after the interaction).
 fn block_unitary(params: &Params, k: usize, sites: [usize; 4], fold: [bool; 4], dt: f64) -> M16 {
     let l = params.l;
+    assert!(params.dm == [0.0; 3], "the Floquet circuit has no DM term");
+    // the bond term of bond (k+1, k+2) on the local qubits q = 0 … 3 (qubit q = site sites[q])
+    let terms: Vec<(Pauli, f64)> = if params.periodic {
+        let support: u32 = sites.iter().map(|&s| 1u32 << s).sum();
+        bond_terms(params, (k + 1) % l)
+            .into_iter()
+            .map(|(p, coef)| {
+                assert_eq!((p.x | p.z) & !support, 0, "bond term outside its block");
+                let mut local = Pauli::IDENTITY;
+                for (q, &s) in sites.iter().enumerate() {
+                    local.x |= ((p.x >> s) & 1) << q;
+                    local.z |= ((p.z >> s) & 1) << q;
+                }
+                (local, coef)
+            })
+            .collect()
+    } else {
+        // open chain: the block lies inside the chain, and its term is the middle bond of a 4-site open chain with
+        // the couplings of bond (k+1, k+2): the same strings, for any L (Pauli masks hold 32 sites)
+        let c = params.c_bond.as_ref().map_or(params.c, |c_bond| c_bond[k + 1]);
+        bond_terms(&Params { l: 4, c, c_bond: None, periodic: false, ..params.clone() }, 1)
+    };
     let mut h = [[[0.0; 2]; 16]; 16];
-    let support: u32 = sites.iter().map(|&s| 1u32 << s).sum();
-    for (p, coef) in bond_terms(params, (k + 1) % l) {
-        assert_eq!((p.x | p.z) & !support, 0, "bond term outside its block");
-        let mut local = Pauli::IDENTITY;
-        for (q, &s) in sites.iter().enumerate() {
-            local.x |= ((p.x >> s) & 1) << q;
-            local.z |= ((p.z >> s) & 1) << q;
-        }
+    for (local, coef) in terms {
         for s in 0..16u32 {
             let (t, phase) = local.apply(s);
             let v = power_of_i(phase);
@@ -134,6 +156,14 @@ fn block_unitary(params: &Params, k: usize, sites: [usize; 4], fold: [bool; 4], 
         }
     }
     w
+}
+
+/// The gates of one noiseless step in the order of application, for codes outside this crate (MPS:
+/// `examples/floquet_open.rs`, `julia/single_kick_mps.jl`): the first site k of each block (sites k … k+3 mod L,
+/// local qubit q = site k + q = bit q of the 16 × 16 index, bit value 0 = ↑) and its unitary w (row = output), the
+/// field folded in. Ring or open chain; the open chain has no size limit here.
+pub fn step_gates(params: &Params, dt: f64) -> Vec<(usize, [[[f64; 2]; 16]; 16])> {
+    schedule(params, dt).1.into_iter().map(|b| (b.sites[0], b.w)).collect()
 }
 
 /// The noise channels the splitting is written for: Hermitian Pauli channels (diagonal in the Pauli basis, no feed).
@@ -205,6 +235,27 @@ impl Floquet {
         for gate in &self.gates {
             gate.apply(r);
         }
+    }
+
+    /// The Heisenberg picture of one step: the circuit whose `step` maps the coordinates a_P of an observable A to
+    /// those of F†(A), so that Tr[A F(ρ)] = Tr[F†(A) ρ]. In the normalized Pauli basis this is the transpose of F:
+    /// the transposed gates in reverse order. At γ = 0 every gate is orthogonal, so F† = F⁻¹ and A → U† A U.
+    pub fn adjoint(&self) -> Floquet {
+        let gates = self
+            .gates
+            .iter()
+            .rev()
+            .map(|gate| {
+                let mut g = vec![0.0; 256 * 256];
+                for (row, values) in gate.g.chunks_exact(256).enumerate() {
+                    for (col, &v) in values.iter().enumerate() {
+                        g[col * 256 + row] = v;
+                    }
+                }
+                Gate { offsets: gate.offsets, free: gate.free.clone(), g }
+            })
+            .collect();
+        Floquet { l: self.l, layers: self.layers, gates }
     }
 }
 

@@ -1,7 +1,7 @@
 //! The two exact references of CLAUDE.md. Run with `cargo test --release`.
 
 use open_exact_scars::liouville::{Liouvillian, Magnetization, Propagator, Sector};
-use open_exact_scars::model::Params;
+use open_exact_scars::model::{hamiltonian_terms, Params};
 use open_exact_scars::trajectory::{
     coherences, random_direction, reference_bloch, Hamiltonian, JumpTrajectory, Rng, Trajectory,
 };
@@ -110,6 +110,41 @@ fn random_c_keeps_the_scar_oscillations() {
         }
     }
     assert!(worst < 1e-10, "deviation {worst:e}");
+}
+
+/// DM term D·Σ_j S_j × S_{j+1} with D = (1, 1, 1) on top of random c (periodic ring), γ = 0: the tower is still
+/// annihilated (only by the sum over bonds), so the scar state oscillates perfectly; the term is present in H.
+#[test]
+fn dm_keeps_the_scar_oscillations() {
+    let p0 = Params::random_c(6, &mut Rng::new(11));
+    let p = Params { dm: [1.0, 1.0, 1.0], ..p0.clone() };
+    assert_eq!(hamiltonian_terms(&p).len(), hamiltonian_terms(&p0).len() + 6 * 6, "DM strings missing");
+    assert!(deviation(&p, 0.0) < 1e-10);
+}
+
+/// ⟨Σ_j R_{j,j+1}⟩ (singlet projectors on the ring): 0 on the scar state at any time of the γ = 0 evolution, and
+/// Σ_j (1 − n_j·n_{j+1})/4 on a product state with Bloch vectors n_j (full basis and translation orbits).
+#[test]
+fn singlet_bonds() {
+    use open_exact_scars::liouville::SingletBonds;
+    let p = Params::random_c(6, &mut Rng::new(3));
+    let liou = Liouvillian::new(&p);
+    let r = SingletBonds::new(&liou, true);
+    let mut v = liou.initial_state();
+    let mut prop = Propagator::new(&liou, 0.0, 0.1);
+    let mut worst = r.measure(&v).abs();
+    for _ in 0..50 {
+        prop.step(&mut v);
+        worst = worst.max(r.measure(&v).abs());
+    }
+    assert!(worst < 1e-12, "scar: sum R = {worst:e}");
+    let mut rng = Rng::new(21);
+    let n: Vec<[f64; 3]> = (0..p.l).map(|_| random_direction(&mut rng)).collect();
+    let exact: f64 = (0..p.l).map(|j| (1.0 - (0..3).map(|a| n[j][a] * n[(j + 1) % p.l][a]).sum::<f64>()) / 4.0).sum();
+    for liou in [Liouvillian::new(&p), Liouvillian::new(&Params::baseline(6))] {
+        let got = SingletBonds::new(&liou, true).measure(&liou.product_state(&n));
+        assert!((got - exact).abs() < 1e-12, "product state: {got} against {exact}");
+    }
 }
 
 /// The matrix-free Hamiltonian part (full basis, used from L = 13) gives the same generator, norm bound
@@ -605,6 +640,95 @@ fn floquet_scar_oscillations_are_exact() {
             }
         }
         assert!(worst < 1e-12, "L = {l}: deviation {worst:e}");
+    }
+}
+
+/// Open chain (blocks k = 0 … L − 4 only): the γ = 0 scar is exact for any dt (state vector, L = 8, 9, 12, rotated
+/// start), and every gate of `step_gates` equals the ring gate of the same block (same realization, 4 | L: same
+/// layers, same folding), also for L = 48, beyond the 32 sites of the ring path.
+#[test]
+fn floquet_open_chain() {
+    use open_exact_scars::floquet::{step_gates, FloquetTraj};
+    use open_exact_scars::trajectory::{per_site_expectations, product_amplitudes};
+    for l in [8, 9, 12] {
+        let p = Params { periodic: false, ..Params::random_c(l, &mut Rng::new(1000 + l as u64)) };
+        let (dt, phase) = (0.3, 0.7);
+        let ft = FloquetTraj::new(&p, &Channel::Xyz, 0.0, dt);
+        let mut psi = product_amplitudes(&vec![[-f64::cos(phase), -f64::sin(phase), 0.0]; l]);
+        let mut rng = Rng::new(1);
+        let mut worst = 0.0f64;
+        for step in 1..=60 {
+            ft.step(&mut psi, &mut rng);
+            let [x, y, z] = per_site_expectations(&psi, l);
+            let (sin, cos) = (phase + p.h * step as f64 * dt).sin_cos();
+            for j in 0..l {
+                worst = worst.max((x[j] + cos).abs()).max((y[j] + sin).abs()).max(z[j].abs());
+            }
+        }
+        assert!(worst < 1e-12, "open L = {l}: deviation {worst:e}");
+    }
+    for l in [12, 16] {
+        let ring = Params::random_c(l, &mut Rng::new(1000 + l as u64));
+        let open = Params { periodic: false, ..ring.clone() };
+        let ring_gates = step_gates(&ring, 0.1);
+        let open_gates = step_gates(&open, 0.1);
+        assert_eq!(open_gates.len(), l - 3);
+        let mut matched = 0;
+        for (k, w) in &open_gates {
+            let (_, w_ring) = ring_gates.iter().find(|(kr, _)| kr == k).unwrap();
+            let diff = w.iter().flatten().zip(w_ring.iter().flatten()).map(|(a, b)| (a[0] - b[0]).hypot(a[1] - b[1])).fold(0.0, f64::max);
+            assert!(diff < 1e-15, "L = {l}, block {k}: {diff:e}");
+            matched += 1;
+        }
+        // same order of application: the open list is the ring list without the blocks that wrap around
+        let ring_order: Vec<usize> = ring_gates.iter().map(|g| g.0).filter(|&k| k + 3 < l).collect();
+        assert_eq!(open_gates.iter().map(|g| g.0).collect::<Vec<_>>(), ring_order);
+        assert_eq!(matched, l - 3);
+    }
+    let long = Params { periodic: false, ..Params::random_c(48, &mut Rng::new(1048)) };
+    let gates = step_gates(&long, 0.1);
+    assert_eq!(gates.len(), 45);
+    for (_, w) in &gates {
+        // unitary: W W† = 1
+        for a in 0..16 {
+            for b in 0..16 {
+                let s = (0..16).fold([0.0, 0.0], |acc, c| {
+                    let (x, y) = (w[a][c], w[b][c]);
+                    [acc[0] + x[0] * y[0] + x[1] * y[1], acc[1] + x[1] * y[0] - x[0] * y[1]]
+                });
+                let target = if a == b { 1.0 } else { 0.0 };
+                assert!((s[0] - target).abs() < 1e-13 && s[1].abs() < 1e-13);
+            }
+        }
+    }
+}
+
+/// Heisenberg picture of the Floquet step: Tr[A F(ρ)] = Tr[F†(A) ρ] for random coordinates with noise (xyz, γ = 0.2),
+/// and at γ = 0 the adjoint undoes the step (unitary: F† F = 1). Random c, L = 6.
+#[test]
+fn floquet_adjoint_is_the_heisenberg_step() {
+    use open_exact_scars::floquet::Floquet;
+    let l = 6;
+    let p = Params::random_c(l, &mut Rng::new(1006));
+    let mut rng = Rng::new(7);
+    let n = 1usize << (2 * l);
+    let random = |rng: &mut Rng| -> Vec<f64> { (0..n).map(|_| rng.gaussian()).collect() };
+    let dot = |a: &[f64], b: &[f64]| a.iter().zip(b).map(|(x, y)| x * y).sum::<f64>();
+    for gamma in [0.2, 0.0] {
+        let f = Floquet::new(&p, &Channel::Xyz, gamma, 0.1);
+        let fa = f.adjoint();
+        let (a, r) = (random(&mut rng), random(&mut rng));
+        let (mut fr, mut fa_a) = (r.clone(), a.clone());
+        f.step(&mut fr);
+        fa.step(&mut fa_a);
+        let (lhs, rhs) = (dot(&a, &fr), dot(&fa_a, &r));
+        assert!((lhs - rhs).abs() < 1e-10 * lhs.abs().max(1.0), "γ = {gamma}: {lhs} against {rhs}");
+        if gamma == 0.0 {
+            let mut back = fr.clone();
+            fa.step(&mut back);
+            let err = back.iter().zip(&r).map(|(x, y)| (x - y).abs()).fold(0.0, f64::max);
+            assert!(err < 1e-12, "F† F r − r = {err:e}");
+        }
     }
 }
 

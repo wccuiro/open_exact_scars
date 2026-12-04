@@ -393,3 +393,31 @@ impl Magnetization {
         [0, 1, 2].map(|a| self.orbit[a].iter().zip(&self.norm[a]).map(|(&o, &n)| v[o] * n).collect())
     }
 }
+
+/// ⟨Σ_j R_{j,j+1}⟩, R_{j,j+1} = 1/4 − S_j·S_{j+1} = (1 − σ_j·σ_{j+1})/4 the singlet projector: 0 on the tower, L/4
+/// on the ring at infinite temperature. Bonds (j, j + 1 mod L) on the ring, j = 0 … L − 2 on the open chain.
+pub struct SingletBonds {
+    /// orbit and 1/√p_O of every σ^α_j σ^α_{j+1}
+    terms: Vec<(usize, f64)>,
+    bonds: usize,
+}
+
+impl SingletBonds {
+    pub fn new(liou: &Liouvillian, periodic: bool) -> Self {
+        let s = &liou.sector;
+        let bonds = if periodic { s.l } else { s.l - 1 };
+        let terms = (0..bonds)
+            .flat_map(|j| (0..3).map(move |a| (j, a)))
+            .map(|(j, a)| {
+                let o = s.orbit(Pauli::single(a, j).times_disjoint(Pauli::single(a, (j + 1) % s.l)));
+                (o, 1.0 / (s.period[o] as f64).sqrt())
+            })
+            .collect();
+        SingletBonds { terms, bonds }
+    }
+
+    pub fn measure(&self, v: &[f64]) -> f64 {
+        let corr: f64 = self.terms.iter().map(|&(o, n)| v[o] * n).sum();
+        (self.bonds as f64 - corr) / 4.0
+    }
+}

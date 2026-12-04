@@ -1,0 +1,746 @@
+% Informal group-meeting talk: dissipative exact QMBS under depolarizing noise.
+% Build: latexmk -pdf -interaction=nonstopmode presentation.tex
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{metropolis}
+\metroset{progressbar=frametitle, numbering=fraction, block=fill}
+\setbeamertemplate{navigation symbols}{}
+% metropolis title page with a minipage 14pt shorter than \paperheight (the stock one overflows the plain frame)
+\makeatletter
+\setbeamertemplate{title page}{%
+  \begin{minipage}[b][\dimexpr\paperheight-14pt\relax]{\textwidth}
+    \vfill%
+    \usebeamertemplate*{title}
+    \usebeamertemplate*{subtitle}
+    \usebeamertemplate*{title separator}
+    \usebeamertemplate*{author}
+    \usebeamertemplate*{date}
+    \vfill
+    \vspace*{1mm}
+  \end{minipage}%
+}
+\makeatother
+
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,dsfont,booktabs}
+\usepackage{tcolorbox}
+\usepackage{appendixnumberbeamer}
+\usepackage{tikz}
+\usetikzlibrary{decorations.pathreplacing,arrows.meta,positioning,calc,shapes.geometric,overlay-beamer-styles}
+\graphicspath{{figures/}}
+
+% circuit colours (latex/preamble.tex)
+\definecolor{caRA}{RGB}{0,128,128}
+\definecolor{caAR}{RGB}{196,145,0}
+\definecolor{caARA}{RGB}{122,58,160}
+\definecolor{caB}{RGB}{31,92,204}
+\definecolor{caE}{RGB}{176,58,46}
+% probe colours (match the plots)
+\definecolor{cscar}{HTML}{2A77D4}
+\definecolor{czneel}{HTML}{E8673A}
+\definecolor{cxneel}{HTML}{1AAE7E}
+\definecolor{hlc}{HTML}{C0392B}
+
+\newcommand{\ket}[1]{|#1\rangle}
+\newcommand{\bra}[1]{\langle #1|}
+\DeclareMathOperator{\Tr}{Tr}
+\newcommand{\Ginf}{\Gamma_\infty}
+\newcommand{\one}{\mathds{1}}
+\newcommand{\Ptow}{P_{\mathrm{tow}}}
+
+\tikzset{
+  hl/.style={draw=hlc, line width=1.3pt, rounded corners=2pt},
+  hlthin/.style={draw=hlc, line width=0.8pt, rounded corners=1pt},
+  hllab/.style={fill=white, fill opacity=0.9, text opacity=1, text=hlc, font=\scriptsize\bfseries, inner sep=1.5pt, rounded corners=1pt},
+  badge/.style={fill=black!6, draw=black!40, text=black!75, font=\scriptsize, inner sep=1.5pt, rounded corners=1pt},
+}
+\newtcolorbox{take}[1][]{colback=cscar!6, colframe=cscar!70!black, boxrule=0.6pt, arc=2pt,
+  left=4pt, right=4pt, top=2pt, bottom=2pt, fontupper=\small\raggedright, #1}
+\newtcolorbox{open}[1][]{colback=hlc!6, colframe=hlc, boxrule=0.6pt, arc=2pt,
+  left=4pt, right=4pt, top=2pt, bottom=2pt, fontupper=\small\raggedright, #1}
+
+\setbeamerfont{title}{size=\large}
+\setbeamerfont{subtitle}{size=\small}
+\setbeamerfont{date}{size=\footnotesize}
+\title{Dissipative Exact Quantum Many-Body Scars\\in the Weak-Dissipation Limit}
+\subtitle{Ferromagnetic scar tower under depolarizing noise}
+\author{Weyner Ccuiro}
+\date{SISSA \textperiodcentered{} Informal group update \textperiodcentered{} December 2026}
+
+\begin{document}
+
+% ---------------------------------------------------------------- 1
+\maketitle
+
+% ---------------------------------------------------------------- 2
+\begin{frame}{Motivation: Mori's weak-dissipation limit \& the scar puzzle}
+\begin{columns}[T,onlytextwidth]
+\column{0.40\textwidth}
+\centering
+\begin{tikzpicture}[scale=0.85, >=Stealth]
+  \draw[->, thick] (0,0) -- (4.4,0) node[below left] {$1/L$};
+  \draw[->, thick] (0,0) -- (0,3.6) node[above right] {$\gamma$};
+  \fill (0,0) circle (2pt) node[below left] {\small $0$};
+  \fill (3.4,2.7) circle (2pt) node[above] {\small start};
+  % Mori: L -> infinity first, then gamma -> 0
+  \draw[->, very thick, cxneel] (3.4,2.7) -- (0.08,2.7)
+     node[midway, above, font=\scriptsize] {$L\to\infty$ first};
+  \draw[->, very thick, cxneel] (0,2.62) -- (0,0.12);
+  \node[cxneel, font=\scriptsize, align=left, anchor=west] at (0.1,1.9) {then $\gamma\to0^+$};
+  % fixed L
+  \draw[->, very thick, czneel, dashed] (3.4,2.62) -- (3.4,0.08);
+  \node[czneel, font=\scriptsize, align=right, anchor=east] at (3.3,1.0)
+     {fixed $L$, $\gamma\to0$:\\Liouvillian decay\\rates vanish};
+\end{tikzpicture}
+
+\vspace{2pt}
+\begin{take}[fontupper=\footnotesize\raggedright]
+Mori: gap singularity found in specific models, conjectured to be generically a quantum Ruelle--Pollicott resonance (\alert{finite} rate as $\gamma\to0^+$ after $L\to\infty$).
+\end{take}
+
+\column{0.58\textwidth}
+\centering
+\begin{tikzpicture}[>=Stealth,
+  panel/.style={rounded corners=3pt, line width=0.8pt},
+  txt/.style={font=\scriptsize, align=flush left, text width=3.60cm, anchor=north, inner sep=0pt}]
+  % ---- chaotic bulk
+  \draw[panel, draw=czneel, fill=czneel!5] (0,-0.30) rectangle (3.95,3.85);
+  \node[font=\small\bfseries, text=czneel!85!black] at (1.975,3.57) {Chaotic bulk (ETH)};
+  \draw[->, black!60] (0.25,2.45) -- (3.75,2.45) node[below left, font=\scriptsize, inner sep=1pt] {$t$};
+  \draw[->, black!60] (0.25,1.80) -- (0.25,3.25) node[right, font=\scriptsize] {$\langle O(t)\rangle$};
+  \draw[czneel, thick, smooth, domain=0:3.35, samples=90]
+     plot ({0.25+\x}, {2.45+0.65*exp(-1.6*\x)*cos(deg(2*pi*\x/1.1))});
+  \node[txt] at (1.975,1.50) {$\gamma=0$: fast local relaxation.\\[1pt]
+     In Mori's limit ($L\to\infty$, then $\gamma\to0^+$): bulk rate stays \alert{finite}.};
+  % ---- scar tower
+  \draw[panel, draw=cscar, fill=cscar!5] (4.15,-0.30) rectangle (8.10,3.85);
+  \node[font=\small\bfseries, text=cscar!85!black] at (6.125,3.57) {Exact scar tower};
+  \draw[->, black!60] (4.40,2.45) -- (7.90,2.45) node[below left, font=\scriptsize, inner sep=1pt] {$t$};
+  \draw[->, black!60] (4.40,1.80) -- (4.40,3.25) node[right, font=\scriptsize] {$m_x(t)$};
+  \draw[cscar!50, densely dashed] (4.40,3.10) -- (7.75,3.10) (4.40,1.80) -- (7.75,1.80);
+  \draw[cscar, thick, smooth, domain=0:3.35, samples=90]
+     plot ({4.40+\x}, {2.45-0.65*cos(deg(2*pi*\x/1.1))});
+  \draw[<->, black!60] (4.40,1.68) -- (5.50,1.68) node[right, font=\tiny, inner sep=1pt] {$2\pi/h$};
+  \node[txt] at (6.125,1.50) {$\gamma=0$: scar state $\ket{-}^{\otimes L}$ (curve) revives perfectly; interactions annihilate it.\\[1pt]
+     Depolarizing bath: \alert{no dark states}.};
+\end{tikzpicture}
+
+{\scriptsize\raggedright Initial global fidelity loss is extensive ($\propto L$); \alert{local} observables and spectral modes are the real probes.\par}
+
+\onslide<2->{
+\begin{open}
+\textbf{Puzzle:} How fast does the local revival rate $\Ginf^{\rm scar}(\gamma)$ vanish as $\gamma\to0^+$,
+and what happens to the scar-coupled Liouvillian spectral modes in Mori's limit?
+\end{open}}
+\end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------- 3
+\begin{frame}{Model: Type~I exact scars (Moudgalya--Motrunich / Shiraishi--Mori)}
+\begin{columns}[T,onlytextwidth]
+\column{0.53\textwidth}
+\footnotesize
+\textbf{Bond algebra} $\mathcal A=\langle R_{j,j+1}\sigma^\alpha_{j+2},\ \sigma^\alpha_{j-1}R_{j,j+1}\rangle$,\;
+$R_{j,j+1}=\tfrac14-\mathbf S_j\!\cdot\!\mathbf S_{j+1}=\ket{s}\!\bra{s}$\\
+Commutant $\mathcal A'=\mathcal C=\mathrm{span}\{\ket{\Phi_m}\!\bra{\Phi_n}\}\oplus\one$,\;
+$\ket{\Phi_n}\propto(S^-_{\rm tot})^n\ket{\uparrow\cdots\uparrow}$\\
+Double commutant $\mathcal A''=\mathcal C'=\mathcal A$: fixes a \alert{family} of $H_I\in\mathcal A$;
+the lifting field $h\,S^z_{\rm tot}$ is added separately.\par
+\textbf{Our member} ($RA+AR+ARA$, PBC): $H=H_I+h\,S^z_{\rm tot}$, $h=1$,
+$c^{(j)}_\alpha\in[0.5,1.5]$ random per bond:
+\vspace{-6pt}
+\begin{align*}
+H_I=\sum_j\Big[&\sum_\alpha\big(R_{j,j+1}\sigma^\alpha_{j+2}+\sigma^\alpha_{j-1}R_{j,j+1}\big)\\[-4pt]
+&+\sum_\alpha c^{(j)}_\alpha\,\sigma^\alpha_{j-1}R_{j,j+1}\sigma^\alpha_{j+2}\Big]
+\end{align*}
+\vspace{-16pt}
+\begin{tcolorbox}[colback=czneel!6, colframe=czneel!80!black, boxrule=0.6pt, arc=2pt,
+  left=4pt, right=4pt, top=1pt, bottom=1pt]
+\centering\small
+$R_{j,j+1}\ket{\Phi_n}=0$ on every bond \qquad
+\alert<2>{$H\ket{\Phi_n}=h\,(L/2-n)\ket{\Phi_n}$}\\[1pt]
+{\scriptsize $H_I$ annihilates the tower; $h\,S^z_{\rm tot}$ spaces it evenly by $h$}
+\end{tcolorbox}
+
+\column{0.45\textwidth}
+\centering
+\includegraphics[width=\linewidth,height=0.52\textheight,keepaspectratio]{entanglement.png}
+
+{\scriptsize Half-chain $S_A$ of all eigenstates ($L=6$--$12$): thermal dome (bulk) vs.\ low-entanglement \textcolor{czneel}{scar tower}.\par}
+\vspace{2pt}
+
+\onslide<2->{
+\begin{take}[fontupper=\footnotesize\raggedright]
+Dressing + random $c$ break $SU(2)$, $U(1)$, reflection, translation, time reversal
+$\Rightarrow$ generic thermal bulk + equally spaced scar tower.
+\end{take}}
+\end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------- 4
+\begin{frame}{Depolarizing noise \& probes}
+\begin{columns}[T,onlytextwidth]
+\column{0.44\textwidth}
+\small
+\[
+\dot\rho=-i[H,\rho]+\gamma\sum_{j=1}^L\sum_{\alpha=x,y,z}\big(\sigma^\alpha_j\rho\,\sigma^\alpha_j-\rho\big)
+\]
+\vspace{-12pt}
+\begin{itemize}\small\setlength\itemsep{0pt}
+\item jumps $\sqrt\gamma\,\sigma^\alpha_j$; free spin $m_\perp=e^{-4\gamma t}$
+\item unique $\rho_{\rm ss}=\one/2^L$, \alert{no dark states}
+\item generic bath: ignores the scars
+\end{itemize}
+
+\column{0.54\textwidth}
+\scriptsize
+\begin{tabular}{@{}lll@{}}
+\toprule
+initial state & probe & $\langle\sum_iR\rangle_0$\\
+\midrule
+\textcolor{cscar}{scar} $\ket{-}^{\otimes L}$ & uniform $m_\perp=\sqrt{m_x^2+m_y^2}$ & $0$\\
+\textcolor{cxneel}{$x$-N\'eel} $\ket{+-+-\cdots}$ & staggered $s_\perp=\sqrt{s_x^2+s_y^2}$ & $L/2$\\
+\textcolor{czneel}{$z$-N\'eel} $\ket{\uparrow\downarrow\uparrow\downarrow\cdots}$ & staggered $|s_z|$ & $L/2$\\
+\midrule
+$\rho_{\rm ss}=\one/2^L$ & {\tiny (N\'eel $L/2$: even $L$, PBC)} & $L/4$\\
+\bottomrule
+\end{tabular}
+\end{columns}
+
+\vspace{-7pt}
+\centering
+\includegraphics[width=0.62\textwidth,height=0.40\textheight,keepaspectratio]{singlet_sum_L8.png}
+
+\vspace{-4pt}
+{\footnotesize Scar, exact $\rho$, $L=8$: $\langle\sum_jR_{j,j+1}\rangle/L\simeq2\gamma t$ (inset), plateaus at $1/4$ ($\rho_{\rm ss}$), nearly collapses in $\gamma t$.\par}
+\end{frame}
+
+% ---------------------------------------------------------------- 5
+\begin{frame}{Floquet (Trotterized) circuit}
+\begin{columns}[T,onlytextwidth]
+\column{0.42\textwidth}
+\centering
+\begingroup
+% outline one whole 4-site block of U_4 (sites 4--7), in circuit coordinates
+\tikzset{every picture/.append style={execute at end picture={%
+  \draw[hl, visible on=<2>] (3.52,-0.03) rectangle (7.48,1.29);}}}%
+\resizebox{!}{0.76\textheight}{\input{figures/floquet_circuit_N8.tex}}%
+\endgroup
+
+\column{0.55\textwidth}
+\footnotesize
+One cycle, $L=8$:\;
+$\mathcal F=\mathcal E\circ\mathcal B\circ\mathcal U_1\circ\cdots\circ\mathcal U_4$
+\begin{itemize}\setlength\itemsep{2pt}
+\item one 4-site gate $e^{-i\Delta t\,h_j}$ per bond, $h_j=RA+AR+ARA$: rows \textcolor{caRA}{RA}, \textcolor{caAR}{AR}, \textcolor{caARA}{ARA} are \emph{summands of one block exponential}, not sequential gates
+\item \textcolor{caB}{field} $e^{-ih\Delta t\,S^z_{\mathrm{tot}}}$, \textcolor{caE}{noise}: exact depolarizing channel per site
+\item base steps $\Delta t=0.1$ (scar), $0.02$ (N\'eel); $\rho$ to $L=16$, trajectories to $L=24$
+\item estimated continuous-time Trotter error (first-order step halving): $\le2\%$ scar, $\le0.6\%$ N\'eel
+\end{itemize}
+
+\vspace{2pt}
+\begin{overlayarea}{\linewidth}{1.9cm}
+\only<2>{%
+\begin{take}
+Outlined block: $h_j\Ptow=0\ \Rightarrow\ e^{-i\Delta t\,h_j}\Ptow=\Ptow$\\
+$\Rightarrow$ \alert{scar exact at $\gamma=0$ for \emph{any} $\Delta t$}.
+Floquet vs.\ exact Lindblad: \alert{next slide}.
+\end{take}}
+\end{overlayarea}
+\end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------- 6
+\begin{frame}{Main result: extrapolated $1/e$ magnetization rates ($L\le24$)}
+\begin{columns}[c,onlytextwidth]
+\column{0.56\textwidth}
+\centering
+\begin{tikzpicture}
+\node[inner sep=0, anchor=south west] (img) at (0,0)
+  {\includegraphics[width=\linewidth]{floquet_dep_thermodynamic_rate.png}};
+\begin{scope}[x={(img.south east)}, y={(img.north west)}]
+  \draw[hl, visible on=<1| handout:0>] (0.755,0.70) rectangle (0.985,0.94);
+  \node[hllab, visible on=<1| handout:0>, anchor=north east] at (0.75,0.94) {$\to4\gamma$};
+  % <2>: brace under the Neel plateau, label in the empty band below it
+  \draw[hlc, line width=1.1pt, decorate, decoration={brace, amplitude=5pt}, visible on=<2| handout:0>]
+     (0.64,0.655) -- (0.13,0.655);
+  \node[hllab, visible on=<2| handout:0>, anchor=north] at (0.385,0.625) {N\'eel flat: $H$-dominated};
+  % <3>: the three gamma = 0.005 points (x-Neel, scar, 4 gamma) on the x = 0.141 column
+  \draw[hlthin, visible on=<3>] (0.141,0.684) circle [radius=0.016];
+  \draw[hlthin, visible on=<3>] (0.141,0.340) circle [radius=0.016];
+  \draw[hlthin, visible on=<3>] (0.141,0.162) circle [radius=0.016];
+  \draw[<->, hlc, line width=0.9pt, visible on=<3>] (0.141,0.662) -- (0.141,0.362);
+  \draw[<->, hlc, line width=0.9pt, visible on=<3>] (0.141,0.318) -- (0.141,0.184);
+  \node[hllab, visible on=<3>, anchor=west] at (0.152,0.52) {$36\times$};
+  \node[hllab, visible on=<3>, anchor=west] at (0.152,0.275) {$6.5\times$};
+\end{scope}
+\end{tikzpicture}
+
+\column{0.42\textwidth}
+\footnotesize
+$\Ginf=A$ of $\Gamma_e(L)=A+B/L$; $\Gamma_e=1/t_e$ at envelope $=1/e$.
+Filled: Floquet; open: exact Lindblad.\\
+{\scriptsize $\Gamma_e$ is a \emph{local} magnetization crossing: for the scar it must vanish as $\gamma\to0^+$ uniformly in $L$
+(causal cone / Lieb--Robinson), unlike fixed-$t$ bulk modes. Its exponent and the Liouvillian spectral limit are separate questions.\par}
+{\scriptsize $\gamma\ge2.5$: Floquet $\Ginf$ from $L=12$ (agrees with $L=8$ to $0.15\%$).}
+
+\vspace{2pt}
+\begin{overlayarea}{\linewidth}{3.2cm}
+\only<1| handout:0>{
+\textbf{(1) $\gamma\gtrsim2.5$}: everything $\to4\gamma$.\\
+Noise dominates; free spins.}
+\only<2| handout:0>{
+\textbf{(2) $\gamma\lesssim0.25$}: $H$ dominates.\\
+N\'eel: flat plateau near its $\gamma=0$ rate $\approx4.7$--$5.0$;
+$\Ginf\approx4.70$ ($x$-N\'eel), $4.97$ ($z$-N\'eel) at $\gamma=0.005$.\\[3pt]
+Weak noise = \alert{microscope} on the chaotic bulk of $H$ (Mori).}
+\only<3>{
+\textbf{(3) Scar}: $\Ginf=0.130\pm0.005$ at $\gamma=0.005$
+\begin{itemize}\setlength\itemsep{0pt}
+\item $36\times$ below $x$-N\'eel ($4.70/0.130=36.2$)
+\item yet $6.5\times$ above free spins ($4\gamma=0.02$)
+\end{itemize}
+\begin{take}[fontupper=\footnotesize]
+Slow, but not free-spin slow: interactions matter. \emph{How?}
+\end{take}}
+\end{overlayarea}
+\end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------- 7
+\begin{frame}{Real-space mechanism: one kick vs.\ global fidelity}
+\begin{columns}[T,onlytextwidth]
+\column{0.64\textwidth}
+\centering
+\begin{overlayarea}{\linewidth}{0.80\textheight}
+\only<1| handout:0>{%
+\includegraphics[width=\linewidth,height=0.66\textheight,keepaspectratio]{kjma_single_kick_L24.png}
+
+{\scriptsize \textbf{$L=24$}, $\Delta t=0.025$: one depolarizing kick on site 12 at $t=0$, then noiseless Floquet circuit.
+$\sum_j\langle R_{j,j+1}\rangle$: $2/3\to0.785$ ($t=1.5$) $\to1.387$ ($t=4$); $F=1/3$ flat.\par}}%
+\only<2>{%
+\includegraphics[width=\linewidth,height=0.60\textheight,keepaspectratio]{kjma_bonddim.png}
+
+{\scriptsize \textbf{$L=20$}, $\Delta t=0.025$, kick on site 10: $\chi$ and singlet weight grow only inside the light cone.
+Initial global fidelity loss is extensive ($F'(0)=-2\gamma L$ on $\ket{-}^{\otimes L}$, vs.\ $F=1$ before any kick);
+$F$ stays \alert{blind} to post-kick spreading while $\chi$ grows only inside the cone.\par}}
+\end{overlayarea}
+
+\column{0.34\textwidth}
+\footnotesize
+\begin{itemize}\setlength\itemsep{1pt}
+\item shown phase $\phi=0$ ($-x$): $\sigma^x$ ($1/3$) $=$ scar, $\chi=1$, $F=1$
+\item $\sigma^{y,z}$ ($2/3$): singlet weight spreads from the \emph{kicked site} (initially its two bonds)
+\item any phase: \emph{axis-averaged} orthogonal weight $2/3$ (one axis may leave partial overlap) $\Rightarrow$ effective injection $I=2\gamma$ per clean site
+\end{itemize}
+
+\onslide<2->{
+\begin{take}[fontupper=\footnotesize\raggedright]
+$H_I$ silent on clean bonds ($R_{j,j+1}\ket\psi=0$), active only near the defect.
+\end{take}}
+\end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------- 8
+\begin{frame}{Smoking gun: turning the noise off}
+\begin{columns}[c,onlytextwidth]
+\column{0.58\textwidth}
+\centering
+\begin{tikzpicture}
+\node[inner sep=0, anchor=south west] (img) at (0,0)
+  {\includegraphics[width=\linewidth]{kjma_pulses_off_first_L20.png}};
+\begin{scope}[x={(img.south east)}, y={(img.north west)}]
+  % axes of the top panel (1760 x 1080 px): x = (135 + 245 t)/1760, y = 1 - (517 - 407 m)/1080
+  % <2>: the flat m_perp = 1 segment of the first off window (t = 0 .. 1.1)
+  \draw[hl, rounded corners=1pt, visible on=<2| handout:0>] (0.077,0.875) rectangle (0.230,0.920);
+  \node[hllab, visible on=<2| handout:0>, align=center] at (0.153,0.72) {$\gamma=0$\\$m_\perp=1$};
+  % <3>: endpoints of the later off windows (t = 2.2 .. 3.3 and 4.4 .. 5.5)
+  \foreach \x/\y in {0.383/0.8246, 0.536/0.7716, 0.689/0.7189, 0.842/0.6703}
+    \node[hlthin, fill=white, fill opacity=0.4, circle, inner sep=1.8pt, visible on=<3>] at (\x,\y) {};
+  \node[hllab, visible on=<3>] at (0.460,0.872) {$\gamma=0$: $-17\%$};
+  \node[hllab, visible on=<3>] at (0.765,0.775) {$\gamma=0$: $-25\%$};
+\end{scope}
+\end{tikzpicture}
+
+\column{0.40\textwidth}
+\footnotesize
+Floquet trajectories, $L=20$ (pulsed $N=128$, continuous $N=224$), $\gamma_{\rm on}=0.025$;
+windows of $t_e/3=1.1$ (continuous $t_e=3.3$), \textcolor{caB}{off} / \textcolor{caAR}{on}.
+
+\vspace{2pt}
+\begin{overlayarea}{\linewidth}{3.7cm}
+\only<1| handout:0>{Pulsed (solid) vs.\ continuous noise (dashed).\\
+Pulsed run reaches $1/e$ at $t=5.7$ ($m_\perp=0.365\pm0.005$).}
+\only<2| handout:0>{\textbf{Control:} first off window ($t\le1.1$)\\
+clean precession, $m_\perp=1.000$.}
+\only<3>{\textbf{Later off windows} (no kicks):
+\\[1pt]
+$t=2.2\to3.3$: $0.805\to0.666$ ($-17.3\%$)\\
+$t=4.4\to5.5$: $0.525\to0.394$ ($-25.0\%$)\\[2pt]
+{\scriptsize During each \textbf{off} window, tower weight $\langle\Ptow\rangle$ stays constant (exact-scar gates) while $m_\perp$ falls.
+On windows: $-19.5\%$, $-21.1\%$.\par}
+\begin{take}[fontupper=\footnotesize\raggedright]
+Earlier defects keep \alert{spreading under $H_I$}.
+\end{take}}
+\end{overlayarea}
+\end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------- 9
+\begin{frame}{KJMA kinetics: collisions \& overlap counting}
+\begin{columns}[T,onlytextwidth]
+\column{0.58\textwidth}
+\centering
+\begin{overlayarea}{\linewidth}{0.80\textheight}
+\only<1| handout:0>{%
+\includegraphics[width=\linewidth,height=0.70\textheight,keepaspectratio]{kjma_collision_L24.png}
+
+{\scriptsize \textbf{$L=24$}, $\Delta t=0.025$: depolarizing kicks on site 6 ($t=0$) and site 18 ($t=1.5$), noiseless Floquet circuit in between.\par}}%
+\only<2>{%
+\includegraphics[width=\linewidth,height=0.60\textheight,keepaspectratio]{kjma_quench_L24_g5e-4.png}
+
+{\scriptsize \textbf{$L=24$}, $\gamma=5\times10^{-4}$: blue = fraction of bonds \emph{ever} reaching $r_b\ge0.125$ across $N=224$
+Floquet trajectories ($\pm1$ SEM; $m_\perp$ crosses $1/e$ at $t=55.0$) vs.\ KJMA from isolated $L=24$ single-kick runs.\par}}
+\end{overlayarea}
+
+\column{0.40\textwidth}
+\small
+\begin{overlayarea}{\linewidth}{0.80\textheight}
+\only<1| handout:0>{%
+\begin{itemize}\setlength\itemsep{2pt}
+\item defects seeded uniformly, $I=2\gamma$ per site (orthogonal weight $2/3$)
+\item bonds at site 18 nearly clean before kick 2 ($t=1.475$: $\langle R\rangle\approx3$--$4\times10^{-5}$) $\Rightarrow$ it adds $\approx2/3$ singlet weight: $\sum R$ $0.787\to1.457$ ($t=1.5$) $\to2.423$ ($t=4$)
+\item $F\simeq1/3\to1/9$ supports approximate independence for this placement
+\item the two cones meet near $t\approx3$
+\end{itemize}}%
+\only<2>{%
+Avrami overlap counting:
+\[
+f_{\rm KJMA}(t)=\frac1L\sum_{b=1}^L\big(1-e^{-X_b(t)}\big)
+\]
+\vspace{-12pt}
+
+{\footnotesize $X_b(t)$: per-bond exposure from isolated single-kick runs (no fit), held constant past age $30$.\par}
+
+\vspace{3pt}
+\scriptsize\setlength\tabcolsep{3.5pt}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+$t$ & $25$ & $50$ & $100$ & $150$ & $178.7$\\
+\midrule
+measured & $0.348$ & $0.646$ & $0.889$ & $0.969$ & $0.984$\\
+$\pm$SEM & $0.030$ & $0.031$ & $0.020$ & $0.011$ & $0.008$\\
+KJMA & $0.330$ & $0.587$ & $0.844$ & $0.941$ & $0.966$\\
+\bottomrule
+\end{tabular}
+
+\vspace{3pt}
+\footnotesize The quench reaches slightly more bonds ($+0.059$ at $t=50$, $+0.045$ at $t=100$),
+consistent with several sub-threshold fronts adding.\par}
+\end{overlayarea}
+\end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------- 10
+\begin{frame}{Single-kick prediction \& the open scaling exponent}
+\begin{columns}[T,onlytextwidth]
+\column{0.58\textwidth}
+\centering
+\begin{overlayarea}{\linewidth}{0.80\textheight}
+\only<1| handout:0>{%
+\includegraphics[height=0.64\textheight,trim={0 0 360 270},clip]{kjma_damage.png}
+
+{\scriptsize measured quench $\Gamma_e$ / prediction from $\bar D$ of the same $L$}}%
+\only<2| handout:0>{%
+\vspace*{0.10\textheight}
+\begin{tikzpicture}
+\node[inner sep=0, anchor=south west] (img) at (0,0)
+  {\includegraphics[width=\linewidth,trim={0 270 0 0},clip]{kjma_damage.png}};
+\begin{scope}[x={(img.south east)}, y={(img.north west)}]
+  \fill[hlc, opacity=0.10] (0.068,0.10) rectangle (0.195,0.933);
+  \draw[hlc, densely dashed, line width=0.8pt] (0.195,0.10) -- (0.195,0.933);
+  \fill[hlc, opacity=0.10] (0.564,0.10) rectangle (0.691,0.933);
+  \draw[hlc, densely dashed, line width=0.8pt] (0.691,0.10) -- (0.691,0.933);
+  \node[hllab, anchor=north] at (0.131,0.86) {$\tau\le3.6$};
+\end{scope}
+\end{tikzpicture}
+
+{\scriptsize single-kick damage $\bar D(\tau)$ (left) and its slope (right); shaded: window $\tau\le3.6$ where $L=20,24$ agree to $1\%$\par}}%
+\only<3>{%
+\includegraphics[height=0.66\textheight]{kjma_exponents.png}
+
+{\scriptsize quench sweep $L=12$--$24$: coverage time, Avrami $n$, $\Gamma_e(\gamma)$, local $\gamma$ exponents\par}}
+\end{overlayarea}
+
+\column{0.40\textwidth}
+\small
+$\bar D(\tau)$: chain-summed co-rotating magnetization deficit of one kick
+(one event: $\bar D/L$; chain kick rate $3\gamma L$)
+\vspace{-4pt}
+\[
+\ln m_\perp(t)\approx-3\gamma\int_0^t\bar D(\tau)\,d\tau
+\]
+\vspace{-12pt}
+
+{\scriptsize (circuit: $-p\sum_m\bar D(\tau_m)$, $p\approx3\gamma\Delta t$)}
+
+\vspace{2pt}
+\begin{overlayarea}{\linewidth}{3.6cm}
+\only<1| handout:0>{%
+\begin{itemize}\setlength\itemsep{2pt}
+\item quench / prediction $=0.839$--$1.020$ (median $0.954$), typically within $5$--$10\%$, \alert{no free parameter}
+\end{itemize}}%
+\only<2| handout:0>{%
+\begin{itemize}\setlength\itemsep{2pt}
+\item $L=20,24$ agree to $1\%$ through $\tau_w\approx3.6$
+\item $d\bar D/d\tau$ still falling there ($1.38\to1.18$)
+\end{itemize}}%
+\only<3>{%
+\footnotesize $\bar D_\infty(\tau)\sim\tau^\beta\Rightarrow\Gamma_e\sim\gamma^{1/(1+\beta)}$:
+ballistic $\beta=1\to1/2$; sub-ballistic $\to$ intermediate; saturation $\to1$.\\
+Measured local exponents $0.51$--$1.09$, drift with $L$.
+\begin{open}
+Ballistic ($\Ginf\propto\gamma^{1/2}$) vs.\ slower: \textbf{open}.
+\end{open}}
+\end{overlayarea}
+\end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------- 11
+\begin{frame}{Pushing beyond $L=24$: MPS limit at $L=48$}
+\begin{columns}[c,onlytextwidth]
+\column{0.58\textwidth}
+\centering
+\begin{overlayarea}{\linewidth}{0.72\textheight}
+\only<1| handout:0>{%
+\begin{tikzpicture}
+\node[inner sep=0, anchor=south west] (img) at (0,0)
+  {\includegraphics[width=\linewidth,height=0.62\textheight,keepaspectratio]{single_kick_mps.png}};
+\begin{scope}[x={(img.south east)}, y={(img.north west)}]
+  % top-right panel (1800 x 1275 px): L' = 24 at x = 1541 px, tau = 3.6 / 1.8 at y = 281 / 420 px
+  \draw[hlc, densely dashed, line width=0.8pt] (0.856,0.561) -- (0.856,0.965);
+  \node[draw=hlc, fill=white, fill opacity=0.4, line width=0.9pt, circle, inner sep=1.8pt] at (0.856,0.780) {};
+  \node[draw=hlc, fill=white, fill opacity=0.4, line width=0.9pt, rectangle, inner sep=2pt] at (0.856,0.670) {};
+  \node[hllab, anchor=south east] at (0.846,0.795) {$3.6$};
+  \node[hllab, anchor=north west] at (0.866,0.655) {$1.8$};
+\end{scope}
+\end{tikzpicture}
+
+{\scriptsize $L=48$, 8 phases $m=0$--$7$; dashed: $L'=24$}}%
+\only<2>{%
+\includegraphics[width=\linewidth,height=0.62\textheight,keepaspectratio]{single_kick_mps_chi1024.png}
+
+{\scriptsize $L=48$, phase $m=0$ only, $\chi=128$--$1024$}}
+\end{overlayarea}
+
+\column{0.40\textwidth}
+\footnotesize
+TEBD of the open-chain circuit, $L=48$, one kick on site 24, precession phases $\varphi_m=2\pi m/8$.
+
+\vspace{2pt}
+\begin{overlayarea}{\linewidth}{4.6cm}
+\only<1| handout:0>{\textbf{Phase matters:} twofold variation in threshold-arrival time $\tau_b$ at $L'=24$ (dashed):
+$3.6$ ($m=0,1$, $\circ$) vs.\ $1.8$ ($m=4,5$, $\square$).\\[2pt]
+One distance cannot settle asymptotic front velocities.}
+\only<2>{\textbf{Phase $m=0$ pushed to $\chi=1024$:}
+\begin{itemize}\footnotesize\setlength\itemsep{0pt}
+\item $1\%$ profile disagreement vs.\ $2\chi$: $\tau_\chi=3.4$ ($\chi=128$), $4.0$ ($256$), $4.7$ ($512$ vs.\ $1024$); doubling $\chi$ gains $\approx0.6$--$0.7\,\tau$
+\item single $\chi=1024$ run beyond $\tau=4.7$: $L'=36$ arrival at $\tau_b=7.0$, peak damage $\bar D\approx9.1$ at $\tau=8$
+\end{itemize}
+\begin{take}[fontupper=\scriptsize\raggedright]
+Only $m=0$ reaches $\chi=1024$, so late-time phase-averaged growth remains open.
+\end{take}}
+\end{overlayarea}
+\end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------- 12
+\begin{frame}{Liouvillian spectrum: from global fidelity to local $\sum_iR_{i,i+1}$}
+\begin{columns}[T,onlytextwidth]
+\column{0.50\textwidth}
+\centering
+\begin{overlayarea}{\linewidth}{0.80\textheight}
+\only<1| handout:0>{%
+\includegraphics[width=\linewidth,height=0.66\textheight,keepaspectratio]{log_overlap_L4_L6_g0.01.png}
+
+{\scriptsize $\frac1L\ln|o_kc_k|$ per mode, $L=4,6$, $\gamma=0.01$}}%
+\only<2>{%
+\vspace*{0.06\textheight}
+\includegraphics[width=\linewidth,height=0.62\textheight,keepaspectratio]{scar_return_fidelity_L4_L7.png}
+
+{\scriptsize exact $F_0(t)$ from the dense ED spectra, $L=4$--$7$ (slide 6 used the \emph{moving} noiseless scar $\ket{\psi_0(t)}$)\par}}
+\end{overlayarea}
+
+\column{0.48\textwidth}
+\footnotesize
+Dense ED of $\mathcal L$, $L=4$--$7$; \emph{fixed} reference $\rho_0=\ket{-}\!\bra{-}^{\otimes L}$:
+\vspace{-3pt}
+\[
+F_0(t)=\Tr[\rho_0\rho(t)]=\textstyle\sum_k o_kc_k\,e^{\lambda_kt}
+\]
+\vspace{-8pt}
+
+\begin{overlayarea}{\linewidth}{4.7cm}
+\only<1| handout:0>{%
+\begin{itemize}\setlength\itemsep{1pt}
+\item steady-state weight $2^{-L}$ (dotted $-\ln2$)
+\end{itemize}}%
+\only<2>{\footnotesize%
+$F_0(0)=1$ for all $L$; revivals at $T=2\pi/h$ decay extensively.
+Contrast $Q_L=\frac{F_0-2^{-L}}{1-2^{-L}}$ (bottom):
+\begin{itemize}\setlength\itemsep{0pt}
+\item $\gamma=0.01$, $L=4$--$7$: $F_0(T)=0.615,0.543,0.479,0.423$, $-\ln Q_L(T)/(TL\gamma)=2.10,2.03,2.00,1.98$
+\item $\gamma=0.1$: first-revival excess $\le7.11\times10^{-3}$ ($L=4$); $|F_0(2T)-2^{-L}|<10^{-4}$, all $L$
+\end{itemize}
+\begin{take}[fontupper=\footnotesize\raggedright]
+To see where the scar is damaged, track local $\sum_iR_{i,i+1}/L$: $0$ scar, $1/4$ $\rho_{\rm ss}$, $1/2$ N\'eel; large-$\gamma$ baseline $8\gamma$, $L$-independent.
+\end{take}}
+\end{overlayarea}
+\end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------- 13
+\begin{frame}{Mode selection: min $\bar R_j$ (scar) vs.\ max $\bar R_j$ ($z$-N\'eel)}
+\begin{columns}[c,onlytextwidth]
+\column{0.56\textwidth}
+\centering
+\includegraphics[width=\linewidth]{singlet_init_L6_g0.1.png}
+
+{\scriptsize $L=6$, $\gamma=0.1$: same spectrum, two initial states}
+
+\column{0.42\textwidth}
+\footnotesize
+Signed contribution of mode $j$ to $\langle\sum_iR_{i,i+1}\rangle$:
+\[
+w_j=\bar R_j-\tfrac L4=m_j\operatorname{Re}\Big[c_j\Tr\Big(R_j\sum_iR_{i,i+1}\Big)\Big]
+\]
+\vspace{-6pt}
+\[
+\Big\langle\sum_iR_{i,i+1}\Big\rangle_0=\frac L4+\sum_{j\ne\rm ss}w_j
+\]
+{\scriptsize $m_j=1$ real mode, $2$ conjugate pair (counted once); right eigenoperator $R_j$ vs.\ bond projector $R_{i,i+1}$.\par}
+
+\vspace{4pt}
+\begin{overlayarea}{\linewidth}{2.7cm}
+\footnotesize
+\only<1| handout:0>{Selects the most negative $w_j$ ($\min\bar R_j$, scar) vs.\ most positive $w_j$ ($\max\bar R_j$, $z$-N\'eel) at $t=0$ (not the whole late-time decay).\\
+ED N\'eel $=z$-N\'eel (same $\langle\sum R\rangle_0=L/2$ as $x$-N\'eel).}
+\only<2| handout:0>{\textbf{Scar:} min $\bar R_j=0.339$ on a real mode at $\operatorname{Re}\lambda=\alert{-9.36\gamma}$.}
+\only<3>{\textbf{$z$-N\'eel:} max $\bar R_j=2.09$, real mode at $\alert{-11.53\gamma}$.
+\begin{take}[fontupper=\footnotesize\raggedright]
+Neither is the Liouvillian gap $\Delta=5.60\gamma$ (small overlap: $w_j=+0.0140$ scar, $+0.00254$ $z$-N\'eel).
+\end{take}}
+\end{overlayarea}
+\end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------- 14
+\begin{frame}{Towards Mori's spectral extrapolation ($L=4,5,6$)}
+\begin{columns}[c,onlytextwidth]
+\column{0.58\textwidth}
+\centering
+\begin{tikzpicture}
+\node[inner sep=0, anchor=south west] (img) at (0,0)
+  {\includegraphics[width=\linewidth]{min_singlet_max_singlet_initneel_linear.png}};
+\begin{scope}[x={(img.south east)}, y={(img.north west)}]
+  \node[badge, anchor=east] at (0.475,0.36) {$y$: $0$--$0.25$};
+  \node[badge, anchor=east] at (0.975,0.36) {$y$: $0$--$2.0$};
+  \draw[hl, visible on=<2->] (0.081,0.482) circle [radius=0.022];
+  \node[hllab, visible on=<2->, anchor=west] at (0.19,0.445) {$+0.247$ ($\gamma=0.5$)};
+  \draw[hl, visible on=<2->] (0.585,0.455) rectangle (0.665,0.51);
+  \node[hllab, visible on=<2->, anchor=west] at (0.715,0.445) {$+2.03$ ($\gamma=1$--$2$)};
+  \draw[hlthin, visible on=<2->] (0.1015,0.381) circle [radius=0.016];
+\end{scope}
+\end{tikzpicture}
+
+{\scriptsize left: scar min $\bar R_j$ ($L=4,5,6$); right: $z$-N\'eel max $\bar R_j$ ($L=4,6$).
+Bottom row: \alert{different $y$-scales}.\par}
+
+\column{0.40\textwidth}
+\footnotesize
+Selected singlet-mode rates $|\operatorname{Re}\lambda_{j^*}|$: a different observable ($\sum_iR_{i,i+1}$) from the $1/e$ magnetization rates of slide 5.
+\begin{itemize}\setlength\itemsep{1pt}
+\item fixed $L$: every rate $\propto\gamma\to0$; large $\gamma$: $8\gamma+b_L/\gamma$
+\item $L=4$ scar exactly $8\gamma$ (two-site Pauli)
+\item<2-> peak excess $|\operatorname{Re}\lambda|-8\gamma$, $L=6$: scar \alert{$+0.247$} at $\gamma=0.5$; $z$-N\'eel \alert{$+2.03$} at $\gamma=1$--$2$
+\item<2-> matched $\gamma=1$: $2.026$ vs.\ $0.184$ ($\approx11\times$)
+\end{itemize}
+\onslide<3->{
+\begin{open}[fontupper=\footnotesize\raggedright]
+Two even N\'eel sizes ($L=4,6$) cannot control $1/L$. Mori's protocol: increase $L$ at fixed $\gamma$,
+verify size convergence and fit stability, then decrease $\gamma$.
+\end{open}}
+\end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------- 15
+\begin{frame}{What this tells us about $H$ \& next steps}
+\begin{columns}[T,onlytextwidth]
+\column{0.57\textwidth}
+\centering
+\begin{tikzpicture}[font=\footnotesize, >=Stealth,
+  box/.style={draw, rounded corners=3pt, line width=0.8pt, align=left, text width=3.55cm, inner sep=4pt}]
+  \node[box, draw=cscar, fill=cscar!6] (s) at (0,0) {%
+    \textbf{\textcolor{cscar}{Scar tower}}\\
+    $R_{j,j+1}\ket\psi=0$: $H_I$ silent\\
+    kick $\to$ local defect\\
+    decay = defects spreading\\
+    $\Ginf=0.130(5)$\\at $\gamma=0.005$};
+  \node[box, draw=czneel, fill=czneel!6, right=0.25cm of s.north east, anchor=north west] (n) {%
+    \textbf{\textcolor{czneel}{Thermal (N\'eel)}}\\
+    $H_I$ scrambles everywhere\\
+    no seeding needed\\
+    $\Ginf=4.70$ ($x$), $4.97$ ($z$)\\
+    at $\gamma=0.005$};
+  % schematic chain: clean background with one growing defect
+  \foreach \i in {0,...,13} {
+    \pgfmathsetmacro{\d}{abs(\i-6.5)<2.5 ? 1 : 0}
+    \ifdim\d pt>0.5pt
+      \fill[black!55] ($(s.south west)+(0.25*\i+0.2,-0.9)$) circle (3.5pt);
+    \else
+      \fill[cscar!70] ($(s.south west)+(0.25*\i+0.2,-0.9)$) circle (3.5pt);
+    \fi
+  }
+  \node[font=\scriptsize, text=cscar!80!black] at ($(s.south west)+(0.45,-0.55)$) {clean};
+  \node[font=\scriptsize, text=cscar!80!black] at ($(s.south west)+(3.20,-0.55)$) {clean};
+  \draw[<->, thick, black!60] ($(s.south west)+(1.2,-1.3)$) -- ($(s.south west)+(2.5,-1.3)$)
+     node[midway, below, font=\scriptsize] {defect grows (KJMA)};
+\end{tikzpicture}
+
+\vspace{2pt}
+\begin{take}
+Scars are unstable to local noise, but do \alert{not} thermalize instantly:
+decay spreads from defects into a clean, coherently precessing background (one kick, noise off, KJMA).
+\end{take}
+
+\column{0.40\textwidth}
+\footnotesize
+\textbf{Next steps}
+\begin{enumerate}\footnotesize\setlength\itemsep{2pt}
+\item single-kick $\bar D_\infty(\tau)$ past $\tau\approx3.6$: $\chi=512$ vs.\ $1024$ on $m=0$ gives $\tau_\chi=4.7$; phase-averaged growth needs multi-phase high-$\chi$ / $L=28$
+\item $L=8$ dense ED + $L\ge10$ singlet-trace fits $\to1/L\to0$
+\item Floquet with $\Delta t=O(1)$: test the role of prethermal energy conservation
+\end{enumerate}
+
+\vspace{3pt}
+\begin{open}[fontupper=\footnotesize\raggedright]
+How fast does the local revival lifetime diverge, and what happens to the scar-coupled Liouvillian spectral modes in Mori's limit? (Finite-size data alone settle neither.)
+\end{open}
+\end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------- backup
+\appendix
+\begin{frame}{References}
+\footnotesize
+\begin{itemize}\setlength\itemsep{3pt}
+\item T.~Mori, Liouvillian-gap analysis of open quantum many-body systems in the weak dissipation limit, arXiv:2311.10304; Phys.\ Rev.\ B \textbf{109}, 064311 (2024).
+\item S.~Moudgalya, O.~I.~Motrunich, Exhaustive characterization of QMBS using commutant algebras, PRX \textbf{14}, 041069 (2024).
+\item N.~Shiraishi, T.~Mori, Systematic construction of counterexamples to ETH, PRL \textbf{119}, 030601 (2017).
+\item J.-L.~Ma \emph{et al.}, Liouvillian spectral transition in noisy quantum many-body scars, arXiv:2504.12291.
+\item H.-R.~Wang \emph{et al.}, Embedding QMBS into decoherence-free subspaces, arXiv:2304.08515.
+\item A.~N.~Kolmogorov (1937); W.~A.~Johnson, R.~F.~Mehl (1939); M.~Avrami (1939): KJMA nucleation-and-growth kinetics.
+\end{itemize}
+\end{frame}
+
+\end{document}

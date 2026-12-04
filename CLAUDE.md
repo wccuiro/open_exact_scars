@@ -168,6 +168,91 @@ Controls:
 
 Later knobs:
 - Add the DM term d·Σ(**S**_j × **S**_{j+1})·**n̂** (periodic boundaries) to test whether the Type II class changes the envelope or the bulk relaxation.
+  **Implemented 2026-11-28:** `Params.dm` = D in D·Σ_j **S**_j × **S**_{j+1} (S = σ/2, periodic ring only; in
+  `hamiltonian_terms`, not in `bond_terms`, so `floquet` refuses it), `states --dm Dx,Dy,Dz` (file suffix
+  `_dm<Dx>_<Dy>_<Dz>` after the channel suffix), test `dm_keeps_the_scar_oscillations`. First run (`data/dm_L8/`,
+  `plot_scripts/plot_dm.py` → `dm_mx_L8.png`): scar, L = 8, xyz noise (user's depolarizing γ), D = (1, 1, 1):
+  γ = 0 m_x = −cos t to 5e-14 with and without DM; m_x(DM) − m_x at most 0.023 (t ≈ 1.8); Γ_e 0.441 → 0.439
+  (γ = 0.05), 0.660 → 0.640 (γ = 0.1). m_⊥ (`dm_mperp_L8.png`): late-time slope of ln m_⊥ equal with and without DM (0.325 / 0.322 at γ = 0.05, 0.554 / 0.553 at γ = 0.1); a dip of m_⊥ at t ≈ 9.8 (γ = 0.05), 3.7 (γ = 0.1), shifted slightly by DM, gives the spike in the ratio. The no-DM run equals the earlier `floquet/states_minus-x_L8_g0.1_chxyz.csv`.
+  Noise window (2026-11-28): `states --noise-window t_on,t_off` (dissipator only for t_on ≤ t ≤ t_off, both
+  multiples of the output step; H alone outside; gamma column = nominal γ; suffix `_win<t_on>_<t_off>` last), with
+  `--stop-te 1` = stop at the first output time with the signal below 1/e. Run: L = 8, xyz, γ = 0.05, 0.1, window
+  0.5 – 1, `--t-max 10`, with and without D = (1, 1, 1) (`plot_scripts/plot_dm_window.py` → `dm_window_L8.png`):
+  m_⊥ = 1 to 3e-14 before the window; none reaches 1/e, every run ends at t = 10: m_⊥(1) = 0.889 / 0.888 (γ = 0.05),
+  0.792 / 0.792 (0.1) without / with DM; after the window m_⊥ keeps falling with finite-size wiggles (minimum near
+  t ≈ 4, bump at t ≈ 6.5); m_⊥(10) = 0.663 / 0.685 (γ = 0.05), 0.440 / 0.473 (0.1).
+  `states --sum-r 1` appends the column sum_R = ⟨Σ_j R_{j,j+1}⟩ (`liouville::SingletBonds`, from the coordinates of
+  σ^α_j σ^α_{j+1}; 0 on the tower, L/4 at infinite temperature; test `singlet_bonds`). Window runs rerun with it
+  (m_⊥ unchanged): sum_R = 0 to 4e-16 before the window, 0.385 / 0.381 (γ = 0.05), 0.692 / 0.686 (0.1) at t = 1
+  without / with DM (first order 2γL × 0.5 = 0.4, 0.8); not conserved by H afterwards: it rises to 0.48 / 0.48,
+  0.84 / 0.83 at t = 10 (L/4 = 2), with oscillations of ≈ ±0.05 without DM that DM smooths out.
+  Singlet sum until it converges (2026-12-02): `states --stop-r tol[,W]` (implies `--sum-r 1`) stops a γ > 0 run once
+  sum_R/L has varied by less than tol (max − min) over the last W time units (default 10), in place of the m_⊥ stop;
+  the CSV is also flushed every 10 s of wall time. Runs: scar |−⟩^⊗L, xyz noise, exact ρ, tol 1e-3, `data/singlet_sum/`
+  (`run_L12.sh`, binary copy `states_bin`, logs `log_L12_g<γ>.txt`), `plot_scripts/plot_singlet_sum.py [dir] [--L 12]`
+  → `singlet_sum_L<L>.png` (sum_R/L against t, log axis, and against γt). L = 8 (test): stops at t = 53.9, 15.2, 10.7
+  (γ = 0.01, 0.1, 1; W = 10), sum_R/L = 0.24958, 0.250001, 0.25; initial slope 2γ (σʸ, σᶻ kicks, ⟨R⟩ = 1/2 on two
+  bonds; σˣ is a phase on |−⟩); nearly collapses in γt, ≈ 1/4 by γt ≈ 0.5. L = 12 (`run_L12.sh`: γ = 1 with W = 2,
+  then 0.1, 0.01) cancelled by the user after a few minutes: exact ρ at L = 12 costs ≈ 1500 (γ = 0.1) – 1900 (γ = 1) s
+  per unit of t on the laptop, ≈ 30 h for the three; L = 8 was enough.
+  Energy of x-product states (2026-12-02): `plot_scripts/product_energy.py [--L 12] PATTERN …` (pattern of + and −, site
+  0 first) reads `data/hamiltonian_L<L>.csv` (`hamiltonian --L 12`, written then) and gives ⟨ψ|H|ψ⟩ from the state vector
+  and from the product formula (agree to round-off), plus the range over the L translations. L = 12, seed 1:
+  |−⟩^⊗12 0; three adjacent kicks −−−−+++−−−−− −1.3349 (translations −1.42 … −0.65, mean −1.048); three kicks 3 sites
+  apart −−+−−−+−−−+− −2.6928 (−3.02 … −2.69, mean −2.856). Formula: only a_x, b_x, c_xx enter, bond (j, j+1) gives
+  ⟨R⟩[a_x n_{j+2} + b_x n_{j−1} + c_xx n_{j−1} n_{j+2}], ⟨R⟩ = 1/2 on a +− bond: isolated kick (c_L + c_R)/2 − 2, block of
+  three −(c_L + c_R)/2 (only its two walls); uniform c: 0, −1, −3. Pattern character d (same day): one depolarizing
+  jump on |−⟩ (σ^α with weight 1/3 each, Bloch (1/3) x̂; state vector = average over the 3^k Pauli choices): ddd block
+  −1.1580 (translations −1.198 … −1.050), three separated d −1.7952 = 2/3 × the flips (E is linear in each isolated n_k;
+  uniform c: −10/9, −2). Fully mixed sites (n = 0) instead: block −1 for any c, separated −1.3464 = half the flips.
+  Steady state 𝟙/2^L: Tr H = 0 (no identity string in H), E = 0. Pattern characters 0, 1 = |↑⟩, |↓⟩ (2026-12-03;
+  product formula with any Bloch vectors): x-Néel +-+-… −6.2880, z-Néel 0101… −6.0636, = −(1/2) Σ_j c_xx^(j),
+  −(1/2) Σ_j c_zz^(j) (every bond antiparallel, ⟨R⟩ = 1/2, bracket (a − b)n − c = −c; checked against the c in H).
+  Single kick with DM (2026-11-28): `rust/examples/kjma_bond.rs` takes optional `-- L t_max dt site axes D`
+  (defaults 16 12 0.05 −1 xyz 0 reproduce data/kjma_bond.csv exactly); σᶻ kick on site 10 of |−⟩^⊗20 at t = 0,
+  H only to t = 10, without and with D = (1, 1, 1): `data/dm_kick_L20/kick_bond_L20_site10_z[_dm1_1_1].csv`,
+  `plot_scripts/plot_dm_kick.py` → `dm_kick_L20.png` (heat maps of ⟨R_{j,j+1}⟩, centre of the singlet weight,
+  Σ⟨R⟩). L = 20 costs ≈ 50 s per unit of t on the laptop. (σˣ on |−⟩ is a phase, σʸ = σᶻ: depolarizing = 2/3 ×.)
+  Result: ⟨R⟩ = 1/2 on the two bonds of the kicked site at t = 0 (Σ = 1). Without DM the singlet weight spreads
+  symmetrically (centre r̄ within −0.14 … +0.02 of the kicked site, from the random c); with DM the two bonds split
+  at once (0.25 / 0.40 at t = 0.5) and r̄ swings to +0.96 at t ≈ 1.95, crosses 0 at t ≈ 3.5, −0.29 at t ≈ 5.25, then
+  joins the no-DM curve once the ring is filled (t ≳ 7): the oscillating drift of the spin-wave estimate
+  ε(q) = (D·m̂) sin q with m̂ precessing in the xy plane (estimate: lobe 1 + √2 sites at t = 3π/4, opposite lobe
+  √2 − 1 at 7π/4; measured less than half the size, earlier). Σ⟨R⟩ nearly the same: 3.05 / 3.21 at t = 10.
+  Rerun for the spreading (2026-11-28): t ≤ 5, dt = 0.01 (`-- 20 5 0.01 10 z [1,1,1]`; t printed with as many
+  decimals as dt needs, 2 for dt ≥ 0.01), `data/dm_kick_L20_t5/` (+ `dm_kick_L20.png`); equal to the dt = 0.05 run to
+  all 12 printed digits at the common times; DM run 886 s alone (≈ 180 s per unit of t at dt = 0.01). First time
+  ⟨R⟩ > 0.02 at 3.5 / 5.5 / 8.5 sites left | right of the kick: no DM 0.70 | 0.67, 1.42 | 1.40, 2.30 | 2.29; DM
+  0.69 | 0.59, 1.54 | 1.17, 2.33 | 1.90 (right front ≈ 3.8 sites per unit t, left ≈ 3.0 as without DM).
+  Local energy (2026-11-29): `rust/examples/kick_energy.rs` (`-- L t_max dt site axis D`, defaults 20 5 0.01 10 z 0)
+  writes ⟨h^I_j⟩ (`model::bond_terms`, sites j − 1 … j + 2), ⟨h^DM_j⟩ (`model::dm_bond_terms`, new, also used by
+  `hamiltonian_terms`) and ⟨σᶻ_j⟩; checks Σ_j ⟨h_j⟩ + (h/2) Σ_j ⟨σᶻ_j⟩ = ⟨ψ|H|ψ⟩ (1e-12) and its conservation
+  (4e-15). Same kick and H as above, t ≤ 5, dt = 0.01: `data/dm_kick_L20_t5/kick_energy_L20_site10_z[_dm1_1_1].csv`,
+  `plot_scripts/plot_dm_kick_energy.py` → `dm_kick_energy_L20.png` (⟨h_j⟩ = ⟨h^I_j + h^DM_j⟩, lifting term left
+  out of the observable, diverging scale; third panel ⟨h^DM_j⟩ alone from the DM run, own scale). ⟨h^DM_j⟩: 0 everywhere
+  at t = 0, −0.104 … +0.199, opposite signs at ±2.5 sites first (+0.040 / −0.048 at t = 0.1), Σ_j ⟨h^DM_j⟩ = 0, +0.24,
+  +0.30, −0.19 at t = 0, 1, 2, 5. t = 0: only the two bonds of the kicked site, (c_xx^(j) − 2)/2 = −0.2625,
+  −0.2662 (product-state formula, matches the realization), equal with DM (antiparallel spins carry no DM energy).
+  No DM: symmetric, sign change near the kick by t ≈ 0.6; DM: right bond down to −0.578 (t = 0.22), left bond +0.25
+  at t = 0.5, ⟨h^DM_j⟩ up to 0.199 (t = 0.89, left bond). Far bonds 0 until the front arrives (≤ 2e-4 at ≥ 7.5 sites,
+  t = 0.5). Σ_j ⟨h_j⟩ alone is not conserved (−0.53, +0.60, −0.53 at t = 0, 2, 5 without DM): it trades with the
+  field energy (H_I does not conserve Sᶻ_tot). L = 20: 804 s (no DM), 929 s (DM).
+  Kick at t_kick (2026-11-29): `kick_energy.rs` now takes a 7th argument t_kick (default 0) and writes
+  `L,kick_site,axis,t_kick,t,bond,singlet,h_I,h_DM,nh_I,nh_DM,nh,sz` (nh = ‖h_j ψ‖: ‖h^I_j ψ‖, ‖h^DM_j ψ‖,
+  ‖(h^I_j + h^DM_j) ψ‖); before the kick the state is the exact precessing product state (reference 1, not evolved);
+  with t_kick = 0 every old column equals the earlier files (checked to all digits, L = 20, t ≤ 0.1). Run: L = 20,
+  t ≤ 10, dt = 0.01, σᶻ kick on site 10 at t = 5, D = 0 and (1, 1, 1): `data/dm_kick_L20_tk5/kick_obs_L20_site10_z_tk5
+  [_dm1_1_1].csv` (942 s, 1139 s). Plots: `plot_dm_kick.py data/dm_kick_L20_tk5 --prefix kick_obs --tag _tk5`,
+  `plot_dm_kick_energy.py` (same options), new `plot_scripts/plot_dm_kick_norm.py` → `dm_kick_norm_L20.png` (three
+  heat maps of ‖h_j ψ‖, one scale: no DM h^I, DM h^I + h^DM, DM h^DM; dashed line = kick). Checks: before the kick ⟨R⟩,
+  ⟨h⟩, ‖h^I ψ‖ ≤ 7e-15 and ‖h^DM ψ‖ = |D × m̂|/(2√2) = √((2 − sin 2t)/8) to 1e-14; E at the kick = ⟨H⟩ (1e-11), then
+  conserved to 7e-15. Results: Type I norm black until the kick, then only the light cone (max 2.51); DM: uniform
+  background 0.35 – 0.61 (period π) before the kick and outside the light cone after it; ‖h^DM ψ‖ hardly changed by the
+  kick (max 0.66). The kick at phase 5 makes a high-energy defect: E = +2.488 (−0.529 for the kick at t = 0), ⟨h_j⟩ = +1.34
+  on the two bonds (product formula ⟨R⟩(a·m̂ + b·m̂ + c_xx cos²t + c_yy sin²t)). Fronts faster than for the kick at
+  t = 0: ⟨R⟩ > 0.02 at 8.5 sites 1.46 | 1.63 after the kick (no DM), 1.68 | 1.33 left | right (DM). r̄: no DM −0.149 …
+  0; DM −0.058 (t = 5.23), +0.517 (t = 7.72), +0.049 at t = 10 (spin-wave estimate with kick phase 5: −0.17 at 5.50,
+  +2.66 at 8.64: small lobe first, the reverse of the kick at t = 0, as measured). Σ⟨R⟩ at t = 10: 2.98 / 2.73.
 - Add range-4 products with other dressings, or site-dependent coefficients, to remove translation.
 
 ## References
@@ -203,7 +288,33 @@ t_e, Mori), `summary` (γ exponent), `floquet` (2026-11-25: the Trotter circuit 
 circuits for L = 8, 12, 10, 14, checks against the exact evolution; 2026-11-27: last Sec. `sec:floquet-dep`, the depolarizing panel of Fig. `fig:chinf` with the circuit, its Lindblad equation in the user's γ, figure `floquet_dep_thermodynamic_rate.png`), `kjma` (2026-11-26, "Understanding the KJMA
 mechanism": KJMA formula, one kick, two-kick collisions, averaged ρ and one Poisson trajectory, scheduled jumps at
 L = 24, fidelity 1/3 per jump, bond dimension; γ in the user's depolarizing convention; figures
-`latex/figures/kjma_*.png` copied from `data/` and `data/kjma_jumps/`; also in the `floquet` part), `data` (run inventory from `plot_scripts/report_runs.py`), appendices
+`latex/figures/kjma_*.png` copied from `data/` and `data/kjma_jumps/`; also in the `floquet` part), `lspec` (2026-12-02,
+"Liouvillian spectrum at small L (depolarizing noise)": `ed --channel xyz`, L = 4, 5, 6 only, γ = 0.01 … 10;
+fidelity weights o_k c_k, singlet content R̄_j of each mode or pair, the minimum-singlet mode j* with A + B/L over
+L = 4, 5, 6 (A/γ from −13.05 at γ = 0.01 to −8.01 at 10; L = 4 is exactly −8γ with R̄ = 0), one pair prepared as a
+state (`ed --single-pair 1`); spectra `data/spectrum_L<L>_chxyz_g<γ>.csv` with logs `ed_chxyz_g<γ>.log`; scripts
+`plot_overlap_spectrum.py`, `fit_min_singlet_mode.py` (→ `min_singlet_modes.csv`, `min_singlet_thermodynamic_fits.csv`,
+`min_singlet_notes.png`; `--gap` selects the slowest non-steady mode (largest Re λ ≠ 0, the Liouvillian gap) →
+`gap_modes.csv`, `gap_thermodynamic_fits.csv`, `gap_notes.png` (panel (a) Re λ/γ per L against γ): real at every
+(L, γ ≥ 0.01); Re λ/γ = −5.11, −5.49, −6.48 (L = 4, 5, 6) at γ = 0.01, A/γ = −8.93 (0.01), −6.67 (0.1), −5.19 (0.2),
+−4.13 (1), −4.003 (10) → −4γ (one-site Paulis); grows with L at γ ≤ 0.2, so A rests on a steep 1/L slope there; `--max` selects the maximum-singlet mode instead → `max_singlet_*`, not in the notes: the
+maximum is ill-defined, R̄ within 1e-4 – 4e-2 of L/4 at L = 4 and the selected mode jumps between Re λ ≈ −8γ, −12γ,
+−16γ families with γ, so A + B/L scatters, even A > 0 (γ = 4, 8, 9: L = 4 picks −12γ, L = 5, 6 −8γ). Weights
+w_j = m Re[c_j Tr(R_j ΣR)]: at L = 4 all positive w sum to ≤ 0.07 (min mode −1); a clear max (runner-up ≤ 0.4×) only at
+L = 5 for γ ≤ 0.1 and γ ≥ 3, L = 6 for γ ≤ 0.05, never three sizes; at L = 6, γ = 0.2 – 1 the max holds 3 – 6 % of the
+positive weight. The min is robust: ≥ 94 % of the negative weight at L = 4; runner-ups ≥ 0.9× of it differ by ≤ 0.66γ.
+Steady state λ = 0 (R̄ = L/4) excluded explicitly; it never was the max. Figures of this:
+`plot_singlet_weights.py [γ …]` (default 0.05 0.5 2 4 8 9) → `singlet_weights_g<γ>.png` (|w_j| against Re λ_j/γ per
+L, max, runner-up and min marked) and `singlet_weights_ambiguity.png` (runner-up/max, share of Σw₊, Σw₊ against γ;
+only the |−⟩ spectra; `--notes` → `singlet_weights_ambiguity_notes.png`, no grey bands, no title);
+`plot_singlet_sum_extremes.py [γ]` → `singlet_sum_extremes_g<γ>.png` (R̄_j against Re λ per L with steady state, max and
+min marked, and their Re λ/γ against 1/L with A + B/L; γ = 0.01: A/γ = −11.29 max, −13.05 min; L = 4 max 1.0005 =
+runner-up, on the L/4 line)), `plot_single_pair_fidelity.py --notes`; 2026-12-02 added Secs. `sec:lspec-gap` (gap,
+`gap_linear.png`), `sec:lspec-neel` (z-Néel init: `singlet_init_L6_g0.1.png`, the |−⟩ max ill-defined
+`singlet_weights_ambiguity_notes.png`, the Néel max and the scar min on linear axes
+`min_singlet_max_singlet_initneel_linear.png`; `plot_gap_linear.py` keeps γ ≥ 0.01) and `sec:lspec-larger` (dense ED
+L = 7, 8 on Leonardo, targeted eigensolver, joint fit of the two singlet traces, Eq. `eq:lspec-trace`; none run); also
+in the `spectra` part), `data` (run inventory from `plot_scripts/report_runs.py`), appendices
 `app_methods`, `app_rates` (incl. the Néel envelope example), `app_other` (tensor networks, CLIK, forward/backward,
 eigenvalues without LAPACK). **Notes rules (from the user's review, 2026-11-03):** nothing below γ = 0.01 (no L ≤ 22
 reaches the thermodynamic rate there; the γ < 0.01 runs stay on disk but are not mentioned), no data with the previous
@@ -328,7 +439,8 @@ equations, check that setting first. Write every equation so it renders:
 - No space just inside the delimiters (`$x$`, not `$ x $`). A literal dollar sign is `\$`.
 - Inside a Markdown table a `|` ends the cell, also inside math: write `\lvert C\rvert^2`, `\langle a\vert b\rangle`.
 - Multi-line display math: `\begin{aligned} … \end{aligned}` or `\begin{cases} … \end{cases}` inside `$$ … $$`
-  (KaTeX; no `\label`, `\eqref`, or packages beyond KaTeX's built-ins).
+  (KaTeX; no `\label`, `\eqref`, `\mathds`, or packages beyond KaTeX's built-ins — use `1` or `\mathbb{I}` for the
+  identity).
 - This is for chat replies only; the notes (`latex/`) keep normal LaTeX.
 
 ## Layout and commands
@@ -402,7 +514,8 @@ plot_scripts/            notes_layout.py (MAX_PANELS = 4, GAMMA_MIN = 0.01, page
                          era, kept unfixed, see "Audit of 2026-11-15"),
                          fit_states.py, fit_states_inverse_L.py, plot_states.py, fit_small_gamma.py, single_kick.py, plot_entanglement.py,
                          plot_operator_entanglement.py, plot_lindblad_entanglement.py, plot_clik.py, fit_channels.py, spreading.py, plot_operator_spreading.py,
-                         damage_fourier.py,
+                         damage_fourier.py, plot_dm.py (m_x or, `--obs mperp`, m_⊥ with/without the DM term, `states --dm` output in data/dm_L8),
+                         plot_dm_window.py (m_⊥ with the noise only in a time window, `states --noise-window`),
                          floquet_circuit_tikz.py (standard library: the circuit drawings
                          latex/figures/floquet_circuit_N<L>.tex, L = 8, 10, 12, 14, same layer rule as floquet.rs),
                          floquet_checks.py [data_dir] (Floquet against exact: floquet_checks.csv/.png in data/floquet),
@@ -418,13 +531,14 @@ cargo run --release --bin trajectories -- [--lmin 4] [--lmax 8] [--gamma 0.01] [
 cargo run --release --bin disorder -- [--lmin 4] [--lmax 8] [--gamma 0.01] [--thetas 0,0.125,0.25,0.375,0.5] [--seed 1]   # thetas in units of π
 cargo run --release --bin probes -- [--lmin 4] [--lmax 8] [--gamma 0.01 | --gammas 0.002,0.01] [--dt 0.1] [--t-max T] [--tag name] [--seed 1]
 cargo run --release --bin states -- --state minus-x|neel|neel-x [--lmin 4] [--lmax 8] [--gammas 0,0.01,0.1] [--dt 0.1] [--t-max 1000] [--t-zero 50] [--stop 1e-3] [--seed 1]
-      [--stop-te F] [--channel z|x|y|dep|decay|thermal] [--nbar 1] [--obs-dt Δ] [--op-ent-dt Δ]
+      [--stop-te F] [--channel z|x|y|dep|xyz|decay|thermal] [--nbar 1] [--obs-dt Δ] [--op-ent-dt Δ] [--dm Dx,Dy,Dz]
+      [--noise-window t_on,t_off] [--sum-r 1] [--stop-r tol[,W]]
 cargo run --release --bin floquet -- --state minus-x|neel|neel-x [--L 8 | --lmin/--lmax] [--gammas 0,0.01] [--dt 0.1] [--channel z|x|y|xyz|dep] [--noise depol] [--t-max 1000] [--t-zero 50] [--stop 1e-3] [--stop-te 0] [--seed 1]   # step = dt · min(1, 0.5/γ)
 cargo run --release --bin floquet_traj -- (same options) [--trajectories 112] [--traj-seed N]
 cargo run --release --bin states_traj -- --state minus-x|neel|neel-x [--L 16] [--gammas 0,0.01,0.1] [--trajectories 112] [--dt 0.1] [--t-max 1000] [--t-zero 50] [--stop 1e-3] [--seed 1] [--unravel diffusive|jump] [--traj-seed N]
       [--channel z|x|y|dep] [--ent-dt Δ] [--stop-te F]
 cargo run --release --bin single_flip -- [--L 12 | --lmin/--lmax] [--phases 16] [--sites all|0,3,6] [--t-max 25] [--dt 0.1] [--seed 1] [--ent-dt Δ] [--ent-max L/2]
-cargo run --release --bin ed -- [--lmin 4] [--lmax 6] [--gamma 0.01] [--seed 1]    # needs MKL: $MKL_LIB_DIR or ~/anaconda3/lib
+cargo run --release --bin ed -- [--lmin 4] [--lmax 6] [--gamma 0.01] [--seed 1]    # needs MKL: $MKL_LIB_DIR or ~/anaconda3/lib; L ≤ 8 (ILP64)
 cargo run --release --bin entanglement -- [--L 12 | --lmin 8 --lmax 12] [--seed 1]  # MKL as ed; L ≤ 14
 cargo run --release --bin lindblad_entanglement -- [--gamma 0.01 | --gamma 0] [--L 6 | --lmin 4 --lmax 6] [--seed 1]  # MKL; L = 6: 18 s, L = 7: 18 min, 4.4 GB (laptop)
 cargo test --release
@@ -644,6 +758,55 @@ Output files (all in `data/`, or in `$SCARS_DATA_DIR` for the Rust binaries):
 Repo on Leonardo: `/leonardo/home/userexternal/wccuirom/repos/open_exact_scars` (`$REPO`); partition `dcgp_usr_prod`
 (112 cores per node, 24 h limit), account `sis26_collura`. Code goes through git (origin, branch master). The job
 scripts live in `data/bashes/`, which is untracked like all of `data/`, so they are copied by hand.
+
+**KJMA sweep (2026-11-27, done; results 2026-11-29): `data/bashes/kjma/`** (README.md there; untracked like all of `data/`,
+copied by hand as `data/bashes_kjma.tar.gz`. Commit 33d6db9 had force-added `data/bashes/kjma/*` and
+`data/leonardo_kjma.tar.gz`; they were untracked again on 2026-11-27 and stay in the history). `make_kjma_jobs.sh` (layout of `make_floquet_dep_jobs.sh`, header from `jobs_common.sh`) plans
+single-threaded runs of `rust/examples/floquet_traj_bond.rs` (xyz noise, user's γ): one-Pauli-kick calibration (every
+site, X/Y/Z, 8 phases, no noise, ages ≤ T_SINGLE = 30) and noisy quenches from |−⟩^⊗L (224 per (L, γ), L = 12, 16,
+20, 24, γ = 1e-4 … 0.1, T = max(2/√γ, 2/(γL) + L/2)); writes `kjma_NN.sh`, `submit_kjma.sh` (≈ 52 node-h expected) and
+`submit_kjma_capped.sh` (L = 24, γ = 1e-4 cut from T = 845 to 360 so a trajectory fits in a job; 32 node-h, optional);
+output `$REPO/data/kjma_sweep/<dir>/seed_<n>.csv.gz` and the manifest `kjma_plan.tsv`; `analyze.py` (KJMA prediction
+from the calibration, kernel held at its last age beyond T_SINGLE). Cost model BOND24_CORE_S = 16 core-s per cycle
+at L = 24 (bench of floquet_traj × 1.27 measured on the laptop). The first version (`submit.sh`/`run.sh`, Slurm array
+from a separate tarball `leonardo_kjma.tar.gz`, removed) ran the L = 24 calibration to the longest quench horizon
+(12 500 cycles, ≈ 55 h per trajectory > 24 h): it could never have finished. Local test (L = 12, 16, 2026-11-27):
+the reach of one kick saturates once its front fills the ring (age ≈ 5.5 at L = 16).
+Run (2026-11-27, `submit_kjma.sh` only; the capped L = 24, γ = 1e-4 point was not run): 4 jobs COMPLETED, 9568
+trajectories exit 0, 0.55 of the expected time: measured 7.3 core-s per cycle at L = 24 (new default). Data in the
+Windows `data/kjma_sweep/` (2.1 GB, from `kjma_sweep.tar`; logs and `sacct_kjma.txt` in `data/bashes/kjma/`).
+`analyze.py` (2026-11-29: also mx_sem, my_sem, mxmy_cov) → `data/kjma_sweep/kjma_plan_r0.125/`;
+`plot_scripts/kjma_exponents.py` → `kjma_exponents.csv/.png`, `kjma_gamma_exponents.csv`, `kjma_inverse_L.csv` there.
+Results (threshold 1/8, xyz, user's γ, dt 0.1): one kick saturates at 6.86, 8.88, 10.85, 12.90 bonds (L = 12 … 24,
+≈ 0.54 L: exactly half of the (axis, phase) kicks, those with the axis ⟂ the spin, reach the opposite bond).
+Coverage time t_c (f = 1 − 1/e) and Γ_e of m_⊥ are L-independent within ≈ 3 % for γ ≥ 0.025 (L = 12 … 24) and
+Γ_e t_c = 0.80 – 0.95 for every (L, γ): m_⊥ reaches 1/e ≈ 1.15 t_c, the scar signal follows the coverage.
+Avrami exponent n = d ln Y/d ln t at Y = −ln(1 − f) ≈ 1: ≈ 1.9 – 1.95 at L = 24 for γ = 0.005 – 0.025 (1D ballistic
+KJMA: 2), 1.6 at γ = 0.1 (t_c ≈ 13 cycles; the 2-bond footprint at age 0), → 1 for γ ≤ 1e-3 (isolated kicks on a
+finite ring). **No single γ exponent** (user, 2026-11-29: "intermediate between 1 and 1/2", do not quote 1/2): local
+d ln Γ_e/d ln γ per size runs from ≈ 0.85 – 1.1 (γ ≤ 1e-3) to 0.51 – 0.57 (γ = 0.025 – 0.1, the only L-independent
+window, a factor 4); for every γ < 0.025 it decreases with L (γ = 0.01 – 0.025: 0.79, 0.71, 0.68, 0.64 at L = 12 … 24),
+not converged at L = 24. One power law per size over γ = 1e-4 … 0.1: 0.86, 0.81, 0.77, 0.65 (L = 12 … 24); L = 24 over
+0.01 – 0.1: 0.58 ± 0.01. Γ_∞ = A + B/L (L = 12 … 24) over 0.01 – 0.1 gives 0.52 ± 0.01, but it rests on the
+extrapolation at γ = 0.01 (Γ_∞ 16 % above Γ_e(24)); below 0.01 not extrapolated (Γ_e(24) 25 – 35 % below the
+intercept). KJMA from the finite-L single kicks gives the same intermediate exponent (t_c: 0.87, 0.82, 0.77, 0.69
+against measured 0.82, 0.80, 0.79, 0.66): ballistic growth (n = 2, exponent 1/2) until a front fills the ring, then
+saturated reach (n = 1, exponent 1). The γ → 0, L → ∞ exponent is open.
+**The exponent comes from the single-kick damage, not from the quench rates** (user, 2026-11-29): `plot_scripts/kjma_damage.py`
+(→ `kjma_damage.csv/.png`, `kjma_damage_rates.csv`, `kjma_damage_infinite.csv` in `kjma_plan_r0.125/`) takes
+D(τ) = L[1 + m_x cos(φ + τ) + m_y sin(φ + τ)] from the calibration runs (checks: X kick at phase 0 ≤ 5e-9, D(0) =
+2 sin²φ, 2 cos²φ, 2 for X, Y, Z; Z kicks of the circuit equal the continuous-time `single_flip` D̄ of used_data within
+0.7 % at τ = 1 … 8, L = 12 … 24). The quench Γ_e equals the independent-kick prediction from D̄ of the same L
+(ln m_⊥ = −p Σ D, birth phases kept) × 0.84 – 1.02 (median 0.95, ≈ 0.90 at γ = 0.1) at every (L, γ): the quench sweep
+holds no information beyond D̄(τ). Infinite-size D̄ known only to τ ≈ 3.6 (L = 20 and 24 within 1 %; L = 12, 16 to
+1.2, 1.9), D̄(3.6) = 7.3, growth rate dD̄/dτ falling inside the window, 1.38 (τ = 1.5 – 2.5) → 1.18 (2.6 – 3.6); after
+the wrap every L flattens to a slower slope (0.2, 0.5, 0.8 at L = 16, 20, 24), not an infinite-size feature. γ exponent
+of Γ from D̄_24: 0.58 over γ = 0.025 – 0.1 (t_e ≤ 3, no continuation; L = 24 quench 0.54). Below γ ≈ 0.025 it is set by
+D̄ beyond τ = 3.6: continued linearly (slope 1.18) 0.61 (γ = 0.003 – 0.03), 0.53 (1e-4 – 1e-3), → 1/2; held flat (finite
+reach) 0.77, 0.99, → 1. Only single-kick runs at L > 24 extend the window (L = 28: ≈ 136 core-s per cycle, 4.3 GB per
+state, ≈ 2.3 core-h per kick to τ = 6; not run). KJMA from the independent single kicks: t_c within ≈ 5 % for γ ≥ 0.025 and γ ≤ 5e-4, but too slow in between at
+large L (L = 24, γ = 0.01: 7.23 against 5.07; γ = 0.0025: 14.8 against 12.3): the kernel saturates at ≈ 0.54 L, the
+quench covers faster (fronts of several kicks add up), so the shape (n ≈ 2) matches and the prefactor does not.
 
 **`data/bashes/` now holds only what the next runs need** (since 2026-10-24): `jobs_common.sh`, `small_gamma_common.sh`,
 `make_lean_jobs.sh`, `summarize_jobs.py`, `obelix/` and (2026-11-24) `floquet/`: `make_bench_floquet.sh` (bench of
@@ -913,7 +1076,28 @@ cd $REPO/data && tar czf states_traj.tar.gz states/states_traj_* states/states_r
 - Cone states: spin j along n_j = (−cos θ, sin θ cos φ_j, sin θ sin φ_j); θ = 0 is the scar state |−⟩^⊗L.
 - Without translation (random c or open chain) the exact method uses the full Pauli basis (`Sector::full`, every string its own orbit, coordinate r_P, dimension 4^L); index of a string = x | z << L. Full basis: L ≤ 14, with a matrix-free application of H for L ≥ 11 (`MATRIX_FREE_MIN_L`; faster than the sparse matrix from L = 11 on the laptop, and the only option at L = 13, 14, where the sparse matrix would need 170–750 GB) (translation orbits remain limited to L ≤ 12).
 - Operators in `probes` are evolved forward with 𝓛 in the same coordinates (x_P = Tr(X P)/2^L); autocorrelations use Tr[A e^{𝓛†t}(B)] = Tr[e^{𝓛t}(A) B] for Hermitian A. P3 evolves O^x_π and O^y_π separately and combines them into C⁺ for O⁺ = Σ_j (−1)^j σ⁺_j, so |C⁺| has no precession.
-- ED (`ed`): γ > 0 diagonalizes the dense real 4^L generator with `LAPACKE_dgeev` (right and left vectors). γ = 0 is degenerate (every |E⟩⟨E| has λ = 0), so it diagonalizes H with `zheevd` and uses the modes |m⟩⟨n|, λ = −i(E_m − E_n). Weights of a right eigenvector R: tower = ‖PRP‖/‖R‖, mixed = √(‖PRQ‖² + ‖QRP‖²)/‖R‖, bulk = ‖QRQ‖/‖R‖ (squares sum to 1); energy_overlap = |Tr(H U)|/(‖H‖‖U‖) for the left eigenvector U. Dense ED is limited to L ≤ 6 here (L = 7 needs ≈ 7 GB, L = 8 ≈ 100 GB).
+- ED (`ed`): γ > 0 diagonalizes the dense real 4^L generator with `LAPACKE_dgeev` (right and left vectors). γ = 0 is degenerate (every |E⟩⟨E| has λ = 0), so it diagonalizes H with `zheevd` and uses the modes |m⟩⟨n|, λ = −i(E_m − E_n). Weights of a right eigenvector R: tower = ‖PRP‖/‖R‖, mixed = √(‖PRQ‖² + ‖QRP‖²)/‖R‖, bulk = ‖QRQ‖/‖R‖ (squares sum to 1); energy_overlap = |Tr(H U)|/(‖H‖‖U‖) for the left eigenvector U. Dense ED: L ≤ 8 (memory 3 · 8 · 16^L B: L = 7 6.4 GB, laptop ≈ 22 min per γ; L = 8 103 GB, Leonardo only). Since
+2026-12-02 `ed` uses MKL's ILP64 interface (`MKL_Set_Interface_Layer` at start, i64 LAPACKE ints, checked by a pivoted
+2 × 2 dgetrf; LP64 cannot address the 2^32 elements of the L = 8 matrix); L = 4 … 6 spectra unchanged (≤ 1e-11).
+A failed check is collected, the CSV written, then exit 1 (it used to panic before writing). `--init minus-x|neel|neel-x`
+(2026-12-02; default minus-x, output unchanged) sets ρ₀ for c_k, o_k and the checks (file suffix `_init<state>`; even L);
+the singlet sum check is L/4 + Σ c_k Tr(R_k ΣR) = Tr(ρ₀ ΣR) (0 for tower states, L/2 for z-Néel). Run: L = 6, γ = 0.1,
+xyz, `--init neel` → `data/spectrum_L6_chxyz_g0.1_initneel.csv` (sum rule 4e-15), `plot_scripts/plot_singlet_init.py
+[L] [γ]` → `singlet_init_L<L>_g<γ>.png` (R̄_j against Re λ, |Im λ| for |−⟩ and z-Néel, same eigenvalues): |−⟩ 90 of
+2070 modes off L/4 by > 1e-2, min R̄ 0.339 (real, −0.936); Néel 194, terms sum to +1.5 (Tr = 3), min only 1.385
+(pair −1.768 ± 5.96i), largest 2.086 (real, −1.153). Néel on the whole lspec γ grid, L = 4, 6 (Néel needs even L):
+`data/spectrum_L<L>_chxyz_g<γ>_initneel.csv`, logs `ed_chxyz_g<γ>_L<L>_initneel.log`, every check passed.
+`fit_min_singlet_mode.py --init neel` reads only those (default: only the |−⟩ files; the pattern used to match the
+`_init` files too); with two sizes it writes `<prefix>_modes.csv` only, no fits. `--max --init neel` →
+`max_singlet_initneel_modes.csv`: L = 4 always ≈ −8γ (top two both at −8.08 / −8.00γ), L = 6 a clear max (runner-up
+0.2 – 0.6×), real everywhere; Re λ/γ = −12.19 (γ = 0.01), −11.53 (0.1), −10.00 (0.5), −10.03 (1), −9.02 (2), −8.05
+(10). `plot_gap_linear.py [prefix:c …]` (default gap:4 min_singlet:8) → `<prefixes>_linear.png`; run
+`min_singlet:8 max_singlet_initneel:8` → `min_singlet_max_singlet_initneel_linear.png`: excess over 8γ peaks at
+0.25 (scar min, L = 6, γ = 0.5) and 2.03 (Néel max, L = 6, γ = 1 – 2), both ∝ 1/γ at large γ. Leonardo generator
+`data/bashes/ed_dense/make_ed_jobs.sh` (untracked): `--channel xyz`, one γ per node, L = 7 (2 h, 64G) and L = 8 (24 h,
+480G) on the lspec γ grid, output `$REPO/data/ed_dense/spectrum_L<L>_chxyz_g<γ>.csv`; needs `MKL_LIB_DIR` (and the MKL
+module loaded) at build and generation, runs an L = 4 test of the binary first; `L7_S=<s>` prints the L = 8 projection
+(64 × L7_S; laptop L7_S = 1320 gives 23.5 h, so calibrate with L = 7 on a node first). Not run yet.
 - Exact method: ρ = 2^(−L) Σ_P r_P P with r_P = Tr[ρ P] real. The generator is a real matrix: the Hamiltonian part is antisymmetric, dephasing is diagonal, −2γ per site carrying σˣ or σʸ. Only translation orbits of Pauli strings are kept (one orthonormal vector per orbit O of size p_O, coordinate √p_O · r_O); dimension ≈ 4^L / L. Time stepping is a Taylor series of exp(𝓛 dt) summed to round-off, in substeps with row-sum norm ‖𝓛 dt_sub‖_∞ ≤ 4 (`SUBSTEP_NORM`). The matrix-vector product is limited by memory bandwidth (no speedup beyond ≈ 4 threads on the laptop). The orbit code is limited to L ≤ 12 by the orbit table (full basis: L ≤ 14, see above).
 - Trajectory H (`trajectory.rs`): Pauli terms grouped by flip mask x (101 masks for 600 strings at L = 20), so ψ(t ^ x)
   is read once per group; H ψ is split over threads from 2^15 amplitudes on. e^{−iH τ}: Taylor substeps with
@@ -993,6 +1177,30 @@ K = 4 product terms per initial state. Data and figures in `data/used_data/` (`c
   dimension at L = 6 (as the earlier `lindblad_tdvp.jl` runs from |−⟩^⊗L): the dissipator moves weight out of the tower
   at rate ≈ γ(L − 1), and that part thermalizes under H_I. Cost (laptop, 16 threads, open): ≈ 8 s (χ = 16), 14 s
   (χ = 32) per unit of t with expansion at every internal step.
+- **PyTorch dense CLIK (2026-12-01)**, `scripts/clik_torch.py` (ρ as a 2^L × 2^L matrix, D ∘ ρ dissipator, Taylor
+  steps; same states and Alg. 2 as clik.jl; `--states B` adds B − 2 random physical states = block Krylov; reads
+  `data/hamiltonian_L6.csv`, copied from WSL; reference = WSL `lindblad_entanglement_L6_g0.01.csv`; output
+  `data/clik_torch/`). Ring L = 6, γ = 0.01, random init, dt 0.5. B = 2 reproduces clik.jl dense: rank saturates at
+  ≈ 1100 by T ≈ 300 (T = 1200 no better); λ = 0 6e-16, −0.0179 2e-7, edge −0.02 + i 5e-10, slow complex bulk modes
+  2e-6 – 3e-3; the real modes −0.0286, −0.0342, −0.0360, −0.0393 stay at 1e-2. Cause: 60 exactly real eigenvalues in
+  [−0.08, 0] (populations in the energy basis), spacing 2 – 5e-3. B = 16, T = 200: all 19 targets with Re λ > −0.04
+  within 2.5e-6 (15 within 1e-8), but rank 4084 of 4096: the full operator space, i.e. ED by another route (9.5 min,
+  mostly the eigensolves). GPU (RTX 3050, complex128): no gain at L = 6 (launch-bound 64 × 64 products, FP64 at 1/64).
+  FP32 (`--precision 32`, states and evolution in complex64; `--gram-precision 32|64` for M, L; checks without a
+  reference: drift of each slow Krylov eigenvalue against the previous nested T, which tracks the ED error within a
+  factor 1 – 7 at L = 6, and the Ritz residual, too pessimistic for this non-normal 𝓛). **The Gram must be FP64:** with
+  M, L in FP32, 𝓛ρ carries round-off ≈ 1e-7 ‖𝓛‖, and Alg. 2 gives spurious slow eigenvalues at any eps (L = 6, B = 2:
+  0/19 targets within 1e-6, −0.0179 off by 1e-2; B = 16: rank 4405 > 4096). FP32 states with an FP64 Gram (computed
+  from the stored states, so Rayleigh–Ritz is exact for the stored subspace) equal FP64: B = 2, T = 400 3/19 (FP64
+  4/19), same 6 spurious of 30; B = 16, T = 200 18/19 within 1e-6, 9/19 within 1e-8 (floor ≈ 1e-8), 2 spurious of 42.
+  Not a small-L effect: L = 10 (`hamiltonian_L10.csv` copied from WSL), B = 2, dt 1, T = 250, FP32 Gram (saved:
+  `clik_torch_L10_g0.01_random_T250_dt1_f32_gram32_gram.npz`): eps 1e-6 gives 62 eigenvalues with Re λ > −0.04, most
+  in [−0.014, 0] drifting by 1e-4 – 1e-2 (noise), edge −0.02 + i only to 1.4e-4 (1e-3 at eps 1e-4), λ = 0 1e-8. Cost
+  at L = 10: one 𝓛ρ 6.3 ms on the GPU in FP32 (2.7 TFLOP/s) against 144 ms GPU FP64 and 205 ms CPU FP64; evolution
+  2.1 s per unit of t for two states (20 substeps per dt = 1); 502 states = 4.2 GB, so the 6 GB GPU holds ≈ 600 states
+  (B = 2: T ≈ 300). The L = 10 run with FP64 Gram was stopped at t = 75 on the user's request: no result. At L = 10 the
+  ≈ 600 states that fit cannot resolve the slow bulk (at L = 6 two states needed T ≈ 300 – 400 and still left the real
+  cluster at 1e-2; there the block run worked only by filling the whole 4^L space).
 
 ## Results of the lean runs (2026-10-30)
 
@@ -1047,6 +1255,55 @@ out everywhere for the scar (m_⊥ rises again after the first 1/e crossing; run
   truncation (1e-3 – 1e-4, not measured). No-jump evolution: for every channel L†L ∈ span(𝟙, σᶻ), so H_eff is H plus a
   constant (plus −i·const·Sᶻ_tot for decay/thermal, which keeps the scar a product state): the no-jump scar state
   stays a product state for any γ; bond dimension grows only at jumps.
+- **Split (meet-in-the-middle) bond dimension** (laptop, 2026-11-29, `rust/examples/heisenberg_bonddim.rs`, new
+  `Floquet::adjoint` (Heisenberg step = transposed gates in reverse order, test `floquet_adjoint_is_the_heisenberg_step`),
+  `plot_scripts/heisenberg_bonddim.py` → `data/heisenberg_bonddim/`): Floquet circuit, dt 0.1, γ = 0, σᶻ kick at
+  phase 0, cut next to the kicked site. State χ_1e-3 (L = 24, max 4096): 10, 36, 130, 545, 1400, 2045, 2671 at
+  τ = 1, 2, 2.5, 3, 3.5, 4, 5 (S = 1.26, 1.70, 1.98, 2.37, 2.79, 3.24, 4.01); L = 20 the same until its cap 1024.
+  Heisenberg observables σˣ_c(τ), R_{c−1,c}(τ) − 1/4, Σ_j σˣ_j(τ) (L = 12, operator Schmidt spectrum in the normalized
+  Pauli basis, max 4096): χ_1e-3 > 1024 at τ = 0.4 – 0.5, saturated by τ ≈ 1; operator S = 2.9 (τ = 0.4), 4.4 (0.6),
+  7.6 (2) against the state's 0.8, 1.0, 1.7. At χ ≈ 1000 the state half reaches τ ≈ 3.3, the observable half ≈ 0.4:
+  the split adds ≈ 10 %, not 2× (the observable scrambles at the full local energy scale of H_I; the tower protects
+  only the state). L = 14 operator run stopped (not needed). The state χ_1e-3 is not L-converged at L = 20 (cap) and
+  grows ≈ ×2.5 per 0.5 τ at τ = 2.5 – 3.5, so an MPS of the state alone also stops near τ ≈ 4 – 5 at χ ~ 4000.
+- **Single-kick MPS on the open chain** (2026-11-30, agreed plan: is the size or the bond dimension the limit?):
+  `floquet.rs` open chain (`Params::periodic = false`: 4 layers, blocks k = 0 … L − 4 only, edge bonds without gate;
+  `step_gates` exports the gates; test `floquet_open_chain`: scar exact, bulk gates = ring gates, L = 48 unitary),
+  `rust/examples/floquet_open.rs` (`gates L dt` CSV; `kick L dt cycles phase axis` exact state vector of the open
+  circuit), `julia/single_kick_mps.jl` (TEBD of the 4-site gates, cutoff 1e-10 per SVD + maxdim χ; depolarizing kick =
+  X, Y, Z runs with weight 1/3, at m even only Z (2/3) + unkicked (1/3); measures ⟨σˣ⟩, ⟨σʸ⟩, ⟨R_{j,j+1}⟩, S per bond
+  every cycle), `plot_scripts/single_kick_mps.py` (border time τ_b(L′) = averaged ⟨R⟩ > 0.02 at distance L′/2 from the
+  kick, read from the long chain; τ_χ = χ against 2χ off by > 1 % in the profile or D; → `single_kick_mps.png`),
+  run script `data/bashes/single_kick_mps/run_laptop.sh`, output `data/single_kick_mps/` (L = 16 checks in `check_L16/`,
+  `check_noKick/`). Checks: TEBD = exact open-chain state vector to 1e-9 (L = 16, φ = π/4 X/Y/Z, φ = 0 Z); no kick:
+  χ = 1, clean orbit to 4e-13. Runs (L = 48, kick on site 24, dt 0.1, phases φ_m = 2πm/8): χ = 128 all 8 phases to
+  τ = 8 (laptop, 2 BLAS threads each, 12 s per cycle and run); χ = 256 phase 0 only (16 threads, 27.5 s per cycle; the
+  all-phase χ = 256 start was stopped at τ ≈ 1.5, files in `stopped_chi256_allphases/`). Border times (L′ = 16, 20,
+  24, 28): m = 0, 1 1.9, 2.8, 3.6, 4.6 – 4.7; m = 3 – 5 (high-energy kicks) 1.0, 1.3 – 1.5, 1.8 – 1.9, 2.2 – 2.5.
+  Phase 0: χ = 128 equals χ = 256 to < 1e-3 until τ = 2.6, off by 1 % at τ = 3.4 (profile) / 3.5 (D), so the largest
+  useful L′ at χ = 128 is 20 (24 at 3.6). Summed discarded weight 1e-3 / 1e-2 at τ = 2.7 / 3.5 (χ = 128), 3.2 / 4.1
+  (256): each doubling of χ (8× cost) gains ≈ 0.5 τ ≈ 2 sites of the slow front. χ = 256 D̄ peaks at 8.0 (τ ≈ 6.3) and
+  falls (truncation). χ = 128 D̄ over the 8 phases = exact L = 24 calibration D̄ to τ ≈ 3, then flattens. The bond
+  dimension is the limit, and the MPS reaches about the window of the exact L = 24 ring (τ ≈ 3.6).
+  **GPU, single precision (2026-12-01):** `single_kick_mps.jl --precision 32 --gpu 1` (ComplexF32 tensors on the GPU,
+  cuSOLVER SVD, default QR algorithm; Jacobi equally fast) in the environment `julia/gpu/` (copy of the julia project +
+  CUDA.jl 6.4.2, same ITensors 0.9.32; `julia --project=gpu`), run script `data/bashes/single_kick_mps/run_gpu.sh M TMAX L
+  CHI...` (several χ as separate processes on the one GPU, GPU memory capped per process), output
+  `data/single_kick_mps/gpu_f32/`. Laptop GPU RTX 3050 6 GB: double precision 2.5 – 5× slower than the CPU (FP64 at
+  1/64), single precision SVD 5 – 7× faster for χ ≥ 256; slower than the CPU at χ = 32 (0.70 against 0.27 s per cycle).
+  Checks: L = 16 against the exact state vector ≤ 1e-5 (CPU double 1e-9); χ = 32 GPU single = CPU double to 2e-5,
+  same discarded weight; χ = 128, 256 GPU single against the CPU double runs: relative deviation of profile / D
+  6e-5 / 5e-5 at τ = 4, ≤ 8e-4 / 3e-4 at τ = 8 (well below the 1 % criterion). Phase 0, χ = 128, 256, 512 together on
+  the GPU, τ ≤ 8: 62 min (χ = 512 82 s per cycle while sharing, 30 – 34 s alone). The "≈ 8× faster than the CPU" said
+  at first compared with CPU runs at 16 BLAS threads, which oversubscribe the laptop: bench of the three gate splits
+  (Julia OpenBLAS gesdd, scratchpad, 2026-12-01) χ = 256 0.50 s at 8 threads against 2.31 s at 16 (the χ = 256 CPU run,
+  16 threads, 34.5 s per cycle ≈ 15 × 2.31); χ = 512 2.6 s at 4 – 8 threads against GPU single 1.38 s; χ = 1024
+  20.5 s (8 threads) against GPU 10.2 s. One SVD stops scaling at 4 – 8 threads; ComplexF32 on the CPU is no faster
+  (f64/f32 0.9 – 1.1). So the laptop CPU at 8 threads is only ≈ 1 – 2× slower than the GPU. Results:
+  τ_χ = 3.4 (χ = 128, as with double precision), 4.0 (χ = 256 against 512); discarded weight 1e-2 at τ = 3.5, 4.1,
+  4.7 (χ = 128, 256, 512): +0.6 per doubling; largest useful L′ 20, 24 (χ = 128, 256), ≈ 28 expected at χ = 512
+  (border time L′ = 28: 4.5). χ = 512 D̄ (phase 0) peaks at 8.5 (τ ≈ 6.6), front 14.5 / 15.5 sites at τ = 8 (χ = 256
+  13.5 – 14.5): still truncation-limited there.
 
 ## Results at small γ and the single-kick test (2026-10-20)
 

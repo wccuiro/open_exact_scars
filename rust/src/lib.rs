@@ -11,6 +11,7 @@
 //! - [`model`]: parameters and the Hamiltonian as a real combination of Pauli strings.
 //! - [`liouville`]: the Lindbladian in the Pauli basis (translation orbits or full), propagation, observables.
 //! - [`noise`]: the single-site noise channels (σᶻ, σˣ, σʸ dephasing, depolarizing, decay, thermal).
+//! - [`speed_limit`]: quantum speed limits, scar light cone and OTOC (binary `speed_limit`).
 //! - [`tower`]: the scar tower |Φ_n⟩ and traces Tr(P_tower P) of Pauli strings.
 //! - [`trajectory`]: pure-state trajectories (diffusive unravelling of the dephasing).
 
@@ -24,5 +25,6 @@ pub mod model;
 pub mod noise;
 pub mod parameters;
 pub mod pauli;
+pub mod speed_limit;
 pub mod tower;
 pub mod trajectory;

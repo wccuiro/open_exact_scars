@@ -13,7 +13,11 @@ pub struct Options {
 impl Options {
     /// Parses the command line; `known` lists the accepted keys (without `--`).
     pub fn parse(known: &[&str]) -> Self {
-        let argv: Vec<String> = std::env::args().skip(1).collect();
+        Self::parse_from(std::env::args().skip(1).collect(), known)
+    }
+
+    /// As [`Options::parse`], from the given arguments (e.g. those after a subcommand).
+    pub fn parse_from(argv: Vec<String>, known: &[&str]) -> Self {
         let mut values: HashMap<String, String> = HashMap::new();
         for pair in argv.chunks(2) {
             match pair {

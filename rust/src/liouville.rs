@@ -339,7 +339,8 @@ pub struct Propagator<'a> {
 
 impl<'a> Propagator<'a> {
     pub fn new(liou: &'a Liouvillian, gamma: f64, dt: f64) -> Self {
-        let n_sub = (liou.norm_bound(gamma) * dt / SUBSTEP_NORM).ceil().max(1.0) as usize;
+        // |dt|: a negative dt (Heisenberg evolution at γ = 0) needs as many substeps as a positive one
+        let n_sub = (liou.norm_bound(gamma) * dt.abs() / SUBSTEP_NORM).ceil().max(1.0) as usize;
         let n = liou.dim();
         Propagator { liou, gamma, dt_sub: dt / n_sub as f64, n_sub, term: vec![0.0; n], tmp: vec![0.0; n] }
     }

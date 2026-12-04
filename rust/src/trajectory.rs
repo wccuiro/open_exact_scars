@@ -194,7 +194,8 @@ impl<'a> Trajectory<'a> {
 
     /// psi ← e^{−iH tau} psi, Taylor series summed to round-off in substeps of norm ≤ SUBSTEP_NORM.
     pub fn unitary(&mut self, tau: f64) {
-        let n_sub = (1.5 * self.ham.norm * tau / SUBSTEP_NORM).ceil().max(1.0) as usize;
+        // |tau|: a negative tau (backward evolution, e^{+iH|tau|}) needs as many substeps as a positive one
+        let n_sub = (1.5 * self.ham.norm * tau.abs() / SUBSTEP_NORM).ceil().max(1.0) as usize;
         let tau = tau / n_sub as f64;
         for _ in 0..n_sub {
             self.term.copy_from_slice(&self.psi);

@@ -186,6 +186,15 @@ Later knobs:
   (m_⊥ unchanged): sum_R = 0 to 4e-16 before the window, 0.385 / 0.381 (γ = 0.05), 0.692 / 0.686 (0.1) at t = 1
   without / with DM (first order 2γL × 0.5 = 0.4, 0.8); not conserved by H afterwards: it rises to 0.48 / 0.48,
   0.84 / 0.83 at t = 10 (L/4 = 2), with oscillations of ≈ ±0.05 without DM that DM smooths out.
+  Three-site observable (2026-12-09): `states --triple 1` appends A3, B3 = site averages of ⟨A_j⟩, ⟨B_j⟩, A_j + iB_j =
+  (σˣ + iσʸ)^⊗3 on (j, j+1, j+2) (`liouville::TripleCoherence`, every string of weight 3; ⟨A⟩ = −cos 3ht, ⟨B⟩ = −sin 3ht
+  on the scar; test `triple_coherence`). Run: L = 8, 10, xyz, γ = 0.01 … 1, output step 0.02, t ≤ min(30, 0.6/γ),
+  `data/triple_lindblad/` (`run.sh`, binary copy `states_bin`), `plot_scripts/plot_triple.py` → `triple_gap.png`
+  (−ln O/γ, O = ⟨A⟩² + ⟨B⟩², against t): starts on 24t (O = g², each spin at 4γ), bends up by t ≈ 1 – 2, then linear
+  with slope 33.9 (L = 8), 40.3 (L = 10) ≈ 4L (damage fills the ring). `triple_fit.png`: 24t + b3 t² over t ≤ 2
+  (b3 = slope of K_3 = 12 + b3 τ): γ = 0.01 b3 = 4.05 (L = 8), 4.88 (L = 10); window t ≤ 1 … 2.5 moves it by ±0.3;
+  falls with γ (L = 10: 4.88, 4.77, 4.48, 4.08, 3.55 at γ = 0.01 … 0.2), as b_p does; m_⊥ of the same runs
+  b_p = 4.64, 4.82 (4t + b_p t²/2, same window; 4.0 at L = 24 and in the MPS single kick): b3 ≈ b_p at these sizes.
   Singlet sum until it converges (2026-12-02): `states --stop-r tol[,W]` (implies `--sum-r 1`) stops a γ > 0 run once
   sum_R/L has varied by less than tol (max − min) over the last W time units (default 10), in place of the m_⊥ stop;
   the CSV is also flushed every 10 s of wall time. Runs: scar |−⟩^⊗L, xyz noise, exact ρ, tol 1e-3, `data/singlet_sum/`
@@ -288,7 +297,9 @@ t_e, Mori), `summary` (γ exponent), `floquet` (2026-11-25: the Trotter circuit 
 circuits for L = 8, 12, 10, 14, checks against the exact evolution; 2026-11-27: last Sec. `sec:floquet-dep`, the depolarizing panel of Fig. `fig:chinf` with the circuit, its Lindblad equation in the user's γ, figure `floquet_dep_thermodynamic_rate.png`), `kjma` (2026-11-26, "Understanding the KJMA
 mechanism": KJMA formula, one kick, two-kick collisions, averaged ρ and one Poisson trajectory, scheduled jumps at
 L = 24, fidelity 1/3 per jump, bond dimension; γ in the user's depolarizing convention; figures
-`latex/figures/kjma_*.png` copied from `data/` and `data/kjma_jumps/`; also in the `floquet` part), `lspec` (2026-12-02,
+`latex/figures/kjma_*.png` copied from `data/` and `data/kjma_jumps/`; also in the `floquet` part; Sec. `sec:kjma-velocity`
+of 2026-12-10, see "Speed limits" below), `speed` (2026-12-10, "Speed limits and the velocity of the damage", part
+`parts/speed_limit.tex`), `lspec` (2026-12-02,
 "Liouvillian spectrum at small L (depolarizing noise)": `ed --channel xyz`, L = 4, 5, 6 only, γ = 0.01 … 10;
 fidelity weights o_k c_k, singlet content R̄_j of each mode or pair, the minimum-singlet mode j* with A + B/L over
 L = 4, 5, 6 (A/γ from −13.05 at γ = 0.01 to −8.01 at 10; L = 4 is exactly −8γ with R̄ = 0), one pair prepared as a
@@ -336,6 +347,35 @@ over L = 8, 10, 12, against γ per channel; scar ≈ 0.51 at γ ≤ 0.02, Néel 
 γ exponent of the scar Γ_∞ over γ = 0.01 – 0.05: 0.54 ± 0.06 (L = 8 – 22, weighted), 0.54 ± 0.02 (L = 14 – 20),
 0.49 ± 0.01 over 0.01 – 0.2; ballistic single-kick prediction 0.63 (c = 2), 0.60 (c = 2.7) over the same range.
 The influence matrix (Appendix C) is theory only: it is not implemented or computed anywhere.
+
+## Speed limits and the velocity of the damage (notes chapter `speed`, KJMA Sec. `sec:kjma-velocity`, 2026-12-10)
+
+Branch `hamiltonian-speed-limit` (merged into master 2026-12-10). User's verdict: the physical origin of the damage
+velocity is **not** explained; what is established is how the velocity enters the observables and the decay rate.
+- Code: `rust/src/speed_limit.rs`, binary `speed_limit` (export-terms, qsl-large, scar-cone, otoc-typ, pauli-otoc), tests
+  `rust/tests/speed_limit.rs`; `plot_scripts/speed_limit_lr_bounds.py`, `speed_limit_ed.py`, `plot_speed_limit.py`; data
+  `data/speed_limit/`. Quasiparticles (h = 0, H_I alone): `rust/src/quasiparticle.rs`, `quasiparticle_analysis.py`,
+  `plot_quasiparticle.py`, `data/quasiparticle/` (h = 0: not used as evidence in the notes). One/two flips at h = 1:
+  `rust/src/magnon_h1.rs`, `plot_scripts/magnon_h1.py`, `data/magnon_h1/REPORT.md`. Flip production (λ, h scans, parity
+  pulse): `rust/src/flip_production.rs`, `flip_production.py`, `flip_parity_pulse.py`, `data/flip_production/REPORT.md`.
+- Ladder (sites per unit time): Lieb–Robinson 129 – 179 (best of naive / block / split / Pauli decompositions, one-site
+  terms removed in the interaction picture, Bloch matrix of the commutation graph); operator-norm front N/2 = 0.1 (L = 10)
+  39 – 45; infinite-temperature OTOC C = 0.1, "thermalization velocity" v_B ≈ 18 – 21 (L = 12) and 15 – 16 (L = 14
+  typicality), threshold-dependent (21, 15, 11 at θ = 0.05, 0.1, 0.2), fronts cross the chain by t ≈ 0.3; scar cones after
+  one kick (L = 16): retarded commutator 2.3 – 3.5, singlet front 2.8 – 4.1 (t_k = 0), 5.2 – 7.0 (t_k = 5); L = 48 MPS
+  phase 0: ⟨R⟩ levels 0.01 … 0.06 at 3.4 … 1.4, damage d levels 0.02 … 0.5 at 3.7 … 0.5 (a self-similar fan, no single
+  front speed); one flip at h = 1: Floquet velocity exactly 1. QSL (MT, ML, dual ML; 7 probe states, L ≤ 16): MT within
+  8 % at F = 1/2 for every state, ΔE ∝ √L, scar F = cos^{2L}(ht/2): global, says nothing about local transport.
+- Kinetic constraint: ‖h_j ψ‖ ≤ ‖D_j‖ √⟨R_{j,j+1}⟩; flip production dN/dt = Σ⟨R[(a × m̂)·σ_{j+2} + (b × m̂)·σ_{j−1}]⟩ +
+  anisotropic c (98 % from a, b at h = 1); SU(2)-symmetric H_I makes no flips (b = 0). Ruled out as the origin of the
+  speed: one flip, two flips (only the faint leading edge), golden rule ((N − 1)/λ² does not collapse at h = 1).
+- KJMA link: −ln S = γ ∫₀ᵗ K, K = 2 Σ_W d_W at phase 0, K = a + bτ, Γ_e = [aγ + √(a²γ² + 2bγ)]/2; a = 4w (Pauli
+  weight), b = 4hv (front speed × plateau, w drops out); m_⊥ exact: K_⊥ = 4N, b_p = 4 dN/dτ = 4∫v_u du over damage levels.
+  b_p = 4.00 ± 0.10 (one kick), 4.02 ± 0.12 (quench L = 24, γ ≥ 0.01); singlet b = 2.01 (one kick), 2.03 – 2.08 (quench,
+  `plot_singlet_gap.py` now fits only γ ≥ GAMMA_MIN). Singlet b ≈ b_p/2 because the plateau is lower, not the front:
+  `plot_scripts/kjma_plateau.py` → `data/single_kick_mps/torch_f32/kjma_plateau.png` (core d ≈ 0.62 – 0.65 against
+  4⟨R⟩ ≈ 0.42 – 0.46, |m_⊥,j| ≈ 0.4 but ⟨σ_j·σ_{j+1}⟩ ≈ 0.55: a domain that lost its direction, kept its alignment; R is
+  SU(2) invariant). Three-site g_3 compares with the reference: expected b_3 ≳ b_p, to be decided by the scar_xyz scan.
 
 ## Audit of 2026-11-15: fixes and open points
 
@@ -532,8 +572,8 @@ cargo run --release --bin disorder -- [--lmin 4] [--lmax 8] [--gamma 0.01] [--th
 cargo run --release --bin probes -- [--lmin 4] [--lmax 8] [--gamma 0.01 | --gammas 0.002,0.01] [--dt 0.1] [--t-max T] [--tag name] [--seed 1]
 cargo run --release --bin states -- --state minus-x|neel|neel-x [--lmin 4] [--lmax 8] [--gammas 0,0.01,0.1] [--dt 0.1] [--t-max 1000] [--t-zero 50] [--stop 1e-3] [--seed 1]
       [--stop-te F] [--channel z|x|y|dep|xyz|decay|thermal] [--nbar 1] [--obs-dt Δ] [--op-ent-dt Δ] [--dm Dx,Dy,Dz]
-      [--noise-window t_on,t_off] [--sum-r 1] [--stop-r tol[,W]]
-cargo run --release --bin floquet -- --state minus-x|neel|neel-x [--L 8 | --lmin/--lmax] [--gammas 0,0.01] [--dt 0.1] [--channel z|x|y|xyz|dep] [--noise depol] [--t-max 1000] [--t-zero 50] [--stop 1e-3] [--stop-te 0] [--seed 1]   # step = dt · min(1, 0.5/γ)
+      [--noise-window t_on,t_off] [--sum-r 1] [--stop-r tol[,W]] [--triple 1]
+cargo run --release --bin floquet -- --state minus-x|neel|neel-x [--L 8 | --lmin/--lmax] [--gammas 0,0.01] [--dt 0.1] [--channel z|x|y|xyz|dep] [--noise depol] [--t-max 1000] [--t-zero 50] [--stop 1e-3] [--stop-te 0] [--seed 1] [--sum-r 1] [--triple 1]   # step = dt · min(1, 0.5/γ)
 cargo run --release --bin floquet_traj -- (same options) [--trajectories 112] [--traj-seed N]
 cargo run --release --bin states_traj -- --state minus-x|neel|neel-x [--L 16] [--gammas 0,0.01,0.1] [--trajectories 112] [--dt 0.1] [--t-max 1000] [--t-zero 50] [--stop 1e-3] [--seed 1] [--unravel diffusive|jump] [--traj-seed N]
       [--channel z|x|y|dep] [--ent-dt Δ] [--stop-te F]
@@ -807,6 +847,25 @@ reach) 0.77, 0.99, → 1. Only single-kick runs at L > 24 extend the window (L =
 state, ≈ 2.3 core-h per kick to τ = 6; not run). KJMA from the independent single kicks: t_c within ≈ 5 % for γ ≥ 0.025 and γ ≤ 5e-4, but too slow in between at
 large L (L = 24, γ = 0.01: 7.23 against 5.07; γ = 0.0025: 14.8 against 12.3): the kernel saturates at ≈ 0.54 L, the
 quench covers faster (fronts of several kicks add up), so the shape (n ≈ 2) matches and the prefactor does not.
+
+**Scar xyz scan for the thermodynamic decay rates (2026-12-09, generated, not run): `data/bashes/scar_xyz/`**
+(untracked; copy by hand with `jobs_common.sh`). Scar |−⟩^⊗L, xyz noise (user's γ), Trotter circuit dt = 0.1, random c
+seed 1, observables m_⊥, Σ⟨R_{j,j+1}⟩ (`--sum-r 1`) and the three-site A3, B3 (`--triple 1`, new in `floquet` and
+`floquet_traj` today; trajectories also write sum_R_err, A3_err, B3_err, A3B3_cov; library: `floquet::singlet_sum`,
+`floquet::triple`, `trajectory::singlet_sum`, `trajectory::triple_expectation`, `liouville::triple_strings`; tests
+`triple_coherence`, `floquet_trajectories_match_rho_triple_and_singlets`; L = 8 smoke: circuit within 1 – 2 % of the exact
+`states --triple` run, 448 trajectories within ≈ 2σ of the circuit ρ). γ = 0.005, 0.0075, 0.01, 0.015, 0.02, 0.03, 0.05,
+0.075, 0.1, 0.15, 0.2, 0.3, 0.5, 0.75, 1, 2, 5, 10. ρ (`floquet`) L = 8, 12 (dt and dt/2), 16; diffusive trajectories
+(`floquet_traj`) L = 16, 20, 24 (224) and L = 28 (96 = memory limit, 4.3 GB each; γ ≤ 0.1 only). Largest sizes: ρ L = 16
+(34 GB, 4^L indexing and 4 | L for the same circuit), trajectories L = 28 (L = 30: 17 GB and ≈ 1000 core-s per step
+per trajectory, not in 24 h without running one trajectory on many threads, `FloquetTraj::step_parallel`). Window
+argument behind the sizes: Γ_e is finite-size free while t_e ≲ t_w(L) (fronts of one kick meet: ≈ 1.5, 1.9, 2.8, 3.6,
+4.6 at L = 12, 16, 20, 24, 28; 2 t_w costs a few %), so γ_min ≈ 0.025 (L = 16 ρ), 0.0075 (L = 24), 0.005 (L = 28).
+Run length `--stop-te 2`, cap 2.5 t_e (t_e table from the KJMA sweep and the dep runs). `make_bench_scar_xyz.sh` (one job,
+≈ 30 min: ρ L = 16, traj L = 24 × 112 and L = 28 × 96, 5 steps) → `bench_numbers.sh <log>` → settings for
+`make_scar_xyz_jobs.sh` → `submit_scar_xyz.sh` (4 jobs, ≈ 14 node-h expected, 17 at the caps, with the default model) and
+`submit_scar_xyz_L28.sh` (5 jobs, ≈ 64 node-h, 76 at the caps; the γ = 0.005 job is 15 h expected, limit 23:33, so
+check the bench first). Output `$REPO/data/scar_xyz/`.
 
 **`data/bashes/` now holds only what the next runs need** (since 2026-10-24): `jobs_common.sh`, `small_gamma_common.sh`,
 `make_lean_jobs.sh`, `summarize_jobs.py`, `obelix/` and (2026-11-24) `floquet/`: `make_bench_floquet.sh` (bench of

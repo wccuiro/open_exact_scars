@@ -147,6 +147,63 @@ fn singlet_bonds() {
     }
 }
 
+/// Three-site (A, B), A + iB = (σˣ + iσʸ)^⊗3: on a product state ⟨A_j + iB_j⟩ = Π_k (n_x + i n_y) of the three sites
+/// (full basis and translation orbits); scar at γ = 0 with random c: (−cos 3ht, −sin 3ht); free spins under xyz
+/// noise (every Pauli at 4γ): the same times e^(−12γt).
+#[test]
+fn triple_coherence() {
+    use open_exact_scars::liouville::TripleCoherence;
+    use open_exact_scars::noise::Channel;
+    let p = Params::random_c(6, &mut Rng::new(3));
+    let mut rng = Rng::new(22);
+    let n: Vec<[f64; 3]> = (0..p.l).map(|_| random_direction(&mut rng)).collect();
+    let (mut re, mut im) = (0.0, 0.0);
+    for j in 0..p.l {
+        let (mut a, mut b) = (1.0, 0.0);
+        for k in 0..3 {
+            let m = n[(j + k) % p.l];
+            (a, b) = (a * m[0] - b * m[1], a * m[1] + b * m[0]);
+        }
+        (re, im) = (re + a / p.l as f64, im + b / p.l as f64);
+    }
+    for liou in [Liouvillian::new(&p), Liouvillian::new(&Params::baseline(6))] {
+        let [a, b] = TripleCoherence::new(&liou, true).measure(&liou.product_state(&n));
+        assert!((a - re).abs() < 1e-12 && (b - im).abs() < 1e-12, "product state: ({a}, {b}) against ({re}, {im})");
+    }
+    // the same observables in the Floquet ρ (full basis) and state-vector codes, and the singlet sum in all three
+    let singlets: f64 = (0..p.l).map(|j| (1.0 - (0..3).map(|a| n[j][a] * n[(j + 1) % p.l][a]).sum::<f64>()) / 4.0).sum();
+    let r = open_exact_scars::floquet::product_state(&n);
+    let psi = open_exact_scars::trajectory::product_amplitudes(&n);
+    for (code, [a, b], sr) in [
+        ("floquet ρ", open_exact_scars::floquet::triple(&r, p.l), open_exact_scars::floquet::singlet_sum(&r, p.l)),
+        (
+            "state vector",
+            open_exact_scars::trajectory::triple_expectation(&psi, p.l),
+            open_exact_scars::trajectory::singlet_sum(&psi, p.l),
+        ),
+    ] {
+        assert!((a - re).abs() < 1e-12 && (b - im).abs() < 1e-12, "{code}: ({a}, {b}) against ({re}, {im})");
+        assert!((sr - singlets).abs() < 1e-12, "{code}: sum R {sr} against {singlets}");
+    }
+    for (params, gamma) in [(p.clone(), 0.0), (Params::free_spins(6), 0.1)] {
+        let mut liou = Liouvillian::new(&params);
+        liou.set_channel(Channel::Xyz);
+        let triple = TripleCoherence::new(&liou, true);
+        let mut v = liou.initial_state();
+        let dt = 0.1;
+        let mut prop = Propagator::new(&liou, gamma, dt);
+        let mut worst = 0.0f64;
+        for step in 1..=100 {
+            prop.step(&mut v);
+            let t = step as f64 * dt;
+            let decay = (-12.0 * gamma * t).exp();
+            let [a, b] = triple.measure(&v);
+            worst = worst.max((a + (3.0 * params.h * t).cos() * decay).abs()).max((b + (3.0 * params.h * t).sin() * decay).abs());
+        }
+        assert!(worst < 1e-10, "gamma = {gamma}: deviation {worst:e}");
+    }
+}
+
 /// The matrix-free Hamiltonian part (full basis, used from L = 13) gives the same generator, norm bound
 /// and evolution as the sparse matrix.
 #[test]
@@ -845,4 +902,46 @@ fn floquet_trajectories_match_floquet_rho() {
         let rms = (sq / count as f64).sqrt();
         assert!((0.7..1.3).contains(&rms) && worst < 5.0, "L = {l}, {channel:?}: rms {rms:.2}, max {worst:.2} standard errors");
     }
+}
+
+/// The new trajectory observables average to the Floquet ρ values: ⟨A⟩, ⟨B⟩ (three-site, triple_expectation) and the
+/// singlet sum Σ_j ⟨R_{j,j+1}⟩ (singlet_sum) of `floquet_traj --triple 1 --sum-r 1`, scar state, xyz noise, L = 6.
+#[test]
+fn floquet_trajectories_match_rho_triple_and_singlets() {
+    use open_exact_scars::floquet::{product_state, singlet_sum, triple, Floquet, FloquetTraj};
+    use open_exact_scars::noise::Channel;
+    use open_exact_scars::trajectory::{product_amplitudes, singlet_sum as psi_singlets, triple_expectation};
+    let l = 6;
+    let p = Params::random_c(l, &mut Rng::new(1000 + l as u64));
+    let bloch = vec![[-1.0, 0.0, 0.0]; l];
+    let (gamma, dt, n) = (0.2, 0.25, 2000);
+    let f = Floquet::new(&p, &Channel::Xyz, gamma, dt);
+    let ft = FloquetTraj::new(&p, &Channel::Xyz, gamma, dt);
+    let mut r = product_state(&bloch);
+    let mut trajs: Vec<_> = (0..n).map(|k| (product_amplitudes(&bloch), Rng::new(900 + k as u64))).collect();
+    let (mut sq, mut worst, mut count) = (0.0, 0.0f64, 0);
+    for _ in 0..10 {
+        f.step(&mut r);
+        let [a, b] = triple(&r, l);
+        let exact = [a, b, singlet_sum(&r, l)];
+        let (mut sum, mut sum2) = ([0.0; 3], [0.0; 3]);
+        for (psi, rng) in trajs.iter_mut() {
+            ft.step(psi, rng);
+            let [a, b] = triple_expectation(psi, l);
+            for (k, x) in [a, b, psi_singlets(psi, l)].into_iter().enumerate() {
+                sum[k] += x;
+                sum2[k] += x * x;
+            }
+        }
+        for k in 0..3 {
+            let mean = sum[k] / n as f64;
+            let se = ((sum2[k] / n as f64 - mean * mean) / (n - 1) as f64).sqrt();
+            let z = (mean - exact[k]) / se;
+            sq += z * z;
+            worst = worst.max(z.abs());
+            count += 1;
+        }
+    }
+    let rms = (sq / count as f64).sqrt();
+    assert!((0.5..1.5).contains(&rms) && worst < 5.0, "rms {rms:.2}, max {worst:.2} standard errors");
 }

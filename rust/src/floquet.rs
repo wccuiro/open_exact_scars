@@ -373,16 +373,33 @@ pub fn product_state(bloch: &[[f64; 3]]) -> Vec<f64> {
         .collect()
 }
 
+/// Index of a Pauli string in the full basis (x | z << L, as `Sector::full`).
+fn full_index(p: Pauli, l: usize) -> usize {
+    p.x as usize | (p.z as usize) << l
+}
+
 /// [⟨σˣ_j⟩, ⟨σʸ_j⟩, ⟨σᶻ_j⟩] for j = 0 … L − 1, read off the full-basis vector.
 pub fn per_site(r: &[f64], l: usize) -> [Vec<f64>; 3] {
-    [0, 1, 2].map(|axis| {
-        (0..l)
-            .map(|j| {
-                let p = Pauli::single(axis, j);
-                r[p.x as usize | (p.z as usize) << l]
-            })
-            .collect()
-    })
+    [0, 1, 2].map(|axis| (0..l).map(|j| r[full_index(Pauli::single(axis, j), l)]).collect())
+}
+
+/// Σ_j ⟨R_{j,j+1}⟩ on the ring, R = (1 − σ_j·σ_{j+1})/4, read off the full-basis vector (as liouville::SingletBonds):
+/// 0 on the tower, L/4 at infinite temperature.
+pub fn singlet_sum(r: &[f64], l: usize) -> f64 {
+    (0..l)
+        .map(|j| {
+            let corr: f64 =
+                (0..3).map(|a| r[full_index(Pauli::single(a, j).times_disjoint(Pauli::single(a, (j + 1) % l)), l)]).sum();
+            (1.0 - corr) / 4.0
+        })
+        .sum()
+}
+
+/// [⟨A⟩, ⟨B⟩], A_j + iB_j = (σˣ + iσʸ)^⊗3 on (j, j+1, j+2) averaged over the L windows of the ring
+/// (liouville::triple_strings), read off the full-basis vector.
+pub fn triple(r: &[f64], l: usize) -> [f64; 2] {
+    crate::liouville::triple_strings(l, true)
+        .map(|part| part.iter().map(|&(p, sign)| sign * r[full_index(p, l)]).sum::<f64>() / l as f64)
 }
 
 // ---------------------------------------------------------------------------------------------------------------

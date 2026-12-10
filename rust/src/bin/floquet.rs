@@ -10,6 +10,7 @@
 //!     cargo run --release --bin floquet -- --state minus-x|neel|neel-x [--L 8 | --lmin 8 --lmax 12]
 //!                                          [--gammas 0,0.01] [--dt 0.1] [--channel z|x|y|xyz|dep] [--noise depol]
 //!                                          [--t-max 1000] [--t-zero 50] [--stop 1e-3] [--stop-te 0] [--seed 1]
+//!                                          [--sum-r 1] [--triple 1]
 //!
 //! --channel: a Hermitian Pauli channel (noise.rs): z (default, √γ σᶻ), x, y, xyz (√γ σ^α, α = x, y, z: every Pauli
 //! factor decays at 4γ), dep (√(γ/2) σ^α); --noise depol (√(γ/3) σ^α).
@@ -19,7 +20,10 @@
 //! F · t₁, t₁ the start of the latest stretch with the signal below 1/e (as `states`).
 //!
 //! Output (data/ or $SCARS_DATA_DIR): floquet_<state>_L<L>_g<γ>_dt<dt><ch>[_seed<N>].csv (dt = the --dt given, <ch>
-//! the channel suffix of `states`, empty for σᶻ) with the columns of `states`: L, gamma, t, mx, my, mz, sx, sy, sz.
+//! the channel suffix of `states`, empty for σᶻ) with the columns of `states`: L, gamma, t, mx, my, mz, sx, sy, sz;
+//! --sum-r 1 appends sum_R = Σ_j ⟨R_{j,j+1}⟩ (singlet projectors, 0 on the tower, L/4 at infinite temperature) and
+//! --triple 1 appends A3, B3 = the averages over j of ⟨A_j⟩, ⟨B_j⟩, A_j + iB_j = (σˣ + iσʸ)^⊗3 on (j, j+1, j+2), as
+//! `states` (A3 = −cos 3ht, B3 = −sin 3ht on the scar at γ = 0, checked).
 
 use std::fs::{self, File};
 use std::io::{BufWriter, Write};
@@ -27,7 +31,7 @@ use std::path::PathBuf;
 use std::time::Instant;
 
 use open_exact_scars::cli::Options;
-use open_exact_scars::floquet::{per_site, product_state, step_at, Floquet};
+use open_exact_scars::floquet::{per_site, product_state, singlet_sum, step_at, triple, Floquet};
 use open_exact_scars::model::{seed_suffix, Params};
 use open_exact_scars::noise::Channel;
 use open_exact_scars::trajectory::Rng;
@@ -38,7 +42,9 @@ const STOP_WINDOW: f64 = 10.0;
 fn main() {
     let args = Options::parse(&[
         "state", "L", "lmin", "lmax", "gammas", "dt", "t-max", "t-zero", "stop", "stop-te", "seed", "channel", "noise",
+        "sum-r", "triple",
     ]);
+    let (with_r, with_triple) = (args.usize("sum-r", 0) != 0, args.usize("triple", 0) != 0);
     let name = args.str("state").unwrap_or("minus-x").to_string();
     assert!(["minus-x", "neel", "neel-x"].contains(&name.as_str()), "--state minus-x, neel or neel-x");
     let channel = Channel::from_options(args.str("channel"), args.str("noise"), 1.0);
@@ -82,7 +88,13 @@ fn main() {
             );
             let file = data.join(format!("floquet_{name}_L{l}_g{gamma}_dt{dt}{}{}.csv", channel.suffix(), seed_suffix(seed)));
             let mut csv = BufWriter::new(File::create(&file).unwrap());
-            writeln!(csv, "L,gamma,t,mx,my,mz,sx,sy,sz").unwrap();
+            writeln!(
+                csv,
+                "L,gamma,t,mx,my,mz,sx,sy,sz{}{}",
+                if with_r { ",sum_R" } else { "" },
+                if with_triple { ",A3,B3" } else { "" }
+            )
+            .unwrap();
             let steps = ((if gamma == 0.0 { t_zero } else { t_max }) / step_dt).round() as usize;
             let (mut below_since, mut t_cross, mut check, mut t) = (None, None::<f64>, 0.0f64, 0.0);
             let run_start = Instant::now();
@@ -98,13 +110,21 @@ fn main() {
                 let [sx, sy, sz] = site
                     .clone()
                     .map(|m| m.iter().enumerate().map(|(j, &x)| if j % 2 == 0 { x } else { -x }).sum::<f64>() / l as f64);
-                writeln!(csv, "{l},{gamma},{t:.6},{mx:.12e},{my:.12e},{mz:.12e},{sx:.12e},{sy:.12e},{sz:.12e}").unwrap();
+                let r_col = if with_r { format!(",{:.12e}", singlet_sum(&r, l)) } else { String::new() };
+                let ab = with_triple.then(|| triple(&r, l));
+                let ab_col = ab.map_or(String::new(), |[a, b]| format!(",{a:.12e},{b:.12e}"));
+                writeln!(csv, "{l},{gamma},{t:.6},{mx:.12e},{my:.12e},{mz:.12e},{sx:.12e},{sy:.12e},{sz:.12e}{r_col}{ab_col}")
+                    .unwrap();
                 csv.flush().unwrap();
                 if gamma == 0.0 && name == "minus-x" {
                     // exact reference 1, for any dt
                     let (s, c) = (params.h * t).sin_cos();
                     for j in 0..l {
                         check = check.max((site[0][j] + c).abs()).max((site[1][j] + s).abs()).max(site[2][j].abs());
+                    }
+                    if let Some([a, b]) = ab {
+                        let (s3, c3) = (3.0 * params.h * t).sin_cos();
+                        check = check.max((a + c3).abs()).max((b + s3).abs());
                     }
                 }
                 if gamma > 0.0 {

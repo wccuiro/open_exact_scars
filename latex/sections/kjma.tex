@@ -1,7 +1,7 @@
 \section{Understanding the KJMA mechanism}
 \label{sec:kjma}
 
-The single-kick picture of Sec.~\ref{sec:kick} treats every noise kick as the seed of a damaged region that grows and does not heal, and the decay of a local signal as the probability that no kick has happened in its past. This is the Kolmogorov--Johnson--Mehl--Avrami (KJMA) picture of a transformation by nucleation and growth. This chapter looks at the mechanism in real space, one ingredient at a time: what one kick does (Sec.~\ref{sec:kjma-one}), whether two damaged regions grow independently (Sec.~\ref{sec:kjma-two}), what is left of the regions in the averaged density matrix and in one trajectory (Sec.~\ref{sec:kjma-rho}), what single jumps placed by hand do at $L = 24$ (Sec.~\ref{sec:kjma-jumps}), why the fidelity does not see the growth (Sec.~\ref{sec:kjma-fidelity}) and how the bond dimension does (Sec.~\ref{sec:kjma-bonddim}). Code: \texttt{rust/examples/} (\texttt{kjma\_bond}, \texttt{kjma\_collision}, \texttt{floquet\_bond}, \texttt{floquet\_traj\_bond}, \texttt{floquet\_kicks\_bond}, \texttt{floquet\_kick\_bonddim}); data in \texttt{data/} and \texttt{data/kjma\_jumps/}.
+The single-kick picture of Sec.~\ref{sec:kick} treats every noise kick as the seed of a damaged region that grows and does not heal, and the decay of a local signal as the probability that no kick has happened in its past. This is the Kolmogorov--Johnson--Mehl--Avrami (KJMA) picture of a transformation by nucleation and growth. This chapter looks at the mechanism in real space, one ingredient at a time: what one kick does (Sec.~\ref{sec:kjma-one}), whether two damaged regions grow independently (Sec.~\ref{sec:kjma-two}), what is left of the regions in the averaged density matrix and in one trajectory (Sec.~\ref{sec:kjma-rho}), what single jumps placed by hand do at $L = 24$ (Sec.~\ref{sec:kjma-jumps}), why the fidelity does not see the growth (Sec.~\ref{sec:kjma-fidelity}) and how the bond dimension does (Sec.~\ref{sec:kjma-bonddim}), and how the speed and the height of the damage set the decay rate (Sec.~\ref{sec:kjma-velocity}). Code: \texttt{rust/examples/} (\texttt{kjma\_bond}, \texttt{kjma\_collision}, \texttt{floquet\_bond}, \texttt{floquet\_traj\_bond}, \texttt{floquet\_kicks\_bond}, \texttt{floquet\_kick\_bonddim}); data in \texttt{data/} and \texttt{data/kjma\_jumps/}.
 
 \paragraph{Observable.} The singlet weight of a bond, $\langle R_{j,j+1}\rangle$ with $R_{j,j+1} = \dyad{s}{s}_{j,j+1}$ (Sec.~\ref{sec:model}). Every tower state has $R_{j,j+1}\ket{\Phi_n} = 0$ on every bond, so without noise $\langle R_{j,j+1}\rangle = 0$ at all times, whatever the precession phase; at infinite temperature $\langle R_{j,j+1}\rangle = 1/4$. Any singlet weight is damage the scar cannot carry, and unlike $c_j$ of Sec.~\ref{sec:kick} it needs no reference state.
 
@@ -265,6 +265,122 @@ The first off window in the second run controls for clean precession. Its later 
 \label{fig:kjma-pulses}
 \end{figure}
 
+%----------------------------------------------------------------------
+\subsection{Front speed and decay rate}
+\label{sec:kjma-velocity}
+
+This section makes the link between the growth of one kick's damage and the decay rate quantitative, for three local signals, and shows which property of the damage each part of the rate measures. The speed itself, and why it is what it is, is the subject of Sec.~\ref{sec:speed}.
+
+\paragraph{Signals.} Each signal is an average over windows $W$ of $w$ consecutive sites, $S = L^{-1}\sum_W s_W$, normalized so that $s_W = 1$ on the noiseless scar state, and its damage per window is $d_W = 1 - s_W$: $0$ on the scar, $1$ at infinite temperature, $2$ where the window has been flipped.
+\begin{itemize}
+\item $m_\perp$ ($w = 1$): $s_j = \mathbf m_j\cdot\hat m_{\mathrm{ref}}(t)$, with $\hat m_{\mathrm{ref}}(t) = (-\cos ht, -\sin ht, 0)$ the noiseless direction; $d_j = 1 - \mathbf m_j\cdot\hat m_{\mathrm{ref}}$.
+\item The singlet gap ($w = 2$): $s_j = \langle\boldsymbol\sigma_j\cdot\boldsymbol\sigma_{j+1}\rangle = 1 - 4\langle R_{j,j+1}\rangle$, i.e.\ $S = 1 - 4n_s$ with $n_s = L^{-1}\sum_j\langle R_{j,j+1}\rangle$; $d_j = 4\langle R_{j,j+1}\rangle$.
+\item A three-site coherence ($w = 3$): $A_j + iB_j = (\sigma^x + i\sigma^y)^{\otimes3}$ on sites $j, j+1, j+2$, i.e.\ $A_j = \sigma^x\sigma^x\sigma^x - \sigma^x\sigma^y\sigma^y - \sigma^y\sigma^x\sigma^y - \sigma^y\sigma^y\sigma^x$ and $B_j = \sigma^y\sigma^x\sigma^x + \sigma^x\sigma^y\sigma^x + \sigma^x\sigma^x\sigma^y - \sigma^y\sigma^y\sigma^y$, both Hermitian with every Pauli string of weight $3$. On the scar state $\langle A_j\rangle = -\cos 3ht$, $\langle B_j\rangle = -\sin 3ht$, so the signal is the modulus $g_3 = (\bar A^2 + \bar B^2)^{1/2}$ of the site averages, and the measured quantity is $O = g_3^2$ (\texttt{states --triple 1}, \texttt{liouville::TripleCoherence}).
+\end{itemize}
+
+\paragraph{Kernel.} Under the noise~\eqref{eq:kjma-dep} every site receives each Pauli at rate $\gamma$. For a kick at phase $0$ (at $t = 0$ on $\ket{-}^{\otimes L}$) $\sigma^x$ is a phase and $\sigma^y$, $\sigma^z$ give the same state, so damaging kicks arrive at $2\gamma$ per site, and one of them lowers $L\,S$ by $\sum_W d_W(\tau)$ at age $\tau$. Kicks that act independently (Sec.~\ref{sec:kjma-two}) and multiply the signal (Avrami counting, Sec.~\ref{sec:kjma-rho}) give
+\begin{equation}
+Y(t) \equiv -\ln S(t) = \gamma\int_0^t K(\tau)\,d\tau, \qquad K(\tau) = 2\sum_W d_W(\tau),
+\label{eq:kjma-Y}
+\end{equation}
+the single-kick prediction of Sec.~\ref{sec:kick} in the convention of this chapter. For a kernel $K(\tau) = a + b\tau$, $Y/\gamma = at + bt^2/2$, and $Y(t_e) = 1$ gives the $1/e$ rate
+\begin{equation}
+\Ge = \frac{a\gamma + \sqrt{a^2\gamma^2 + 2b\gamma}}{2} \;\longrightarrow\;
+\begin{cases} a\gamma, & \gamma \gg b/a^2, \\ \sqrt{b\gamma/2}, & \gamma \ll b/a^2. \end{cases}
+\label{eq:kjma-rate}
+\end{equation}
+The intercept $a$ sets the large-$\gamma$ rate, the slope $b$ the small-$\gamma$ rate.
+
+\paragraph{The intercept is the Pauli weight.} At $\tau = 0$ the flipped spin reverses the $w$ windows that contain it, $d_W = 2$ each, so
+\begin{equation}
+a = K(0) = 4w ,
+\end{equation}
+$a = 4$, $8$, $12$ for the three signals. This is the free-spin result: every Pauli factor decays at $4\gamma$, so a window of weight $w$ decays at $4w\gamma$. For the three-site signal $-\ln O/\gamma = 2Y/\gamma = 24t + b_3t^2$.
+
+\paragraph{The slope is front speed times plateau.} Let the damage of one kick fill a region of length $\ell(\tau)$ with damage $h$ per window inside, and let the edges be narrow compared with $\ell$. A window is damaged if it overlaps the region, so $\sum_W d_W \approx h\,[\ell(\tau) + w - 1]$ and
+\begin{equation}
+b = 2h\,\frac{d\ell}{d\tau} = 4hv ,
+\label{eq:kjma-b}
+\end{equation}
+with $v$ the speed of each of the two fronts. The weight $w$ drops out: it shifts the damaged length by a constant. $b$ contains the speed only through its product with the plateau $h$, and $h$ depends on the observable. For $m_\perp$ there is an exact form without the flat-top assumption. At phase $0$, $\sum_j d_j = 2N$, with $N$ the number of flipped spins of Eq.~\eqref{eq:speed-production}, so $K_\perp = 4N$ and $b_p = 4\,dN/d\tau$. If the profile $d(r, \tau)$ has a single peak and its level-$u$ contour sits at $\pm r_u(\tau)$, moving at $v_u$, then $\sum_j d_j = \int_0^{d_{\max}} 2r_u\,du$ and
+\begin{equation}
+b_p = 4\int_0^{d_{\max}} v_u\,du .
+\label{eq:kjma-fan}
+\end{equation}
+Both are identities: they trade $b$ for the speeds $v_u$ of the levels of the damage, which have to be explained separately (Sec.~\ref{sec:speed}).
+
+\paragraph{Measurements.} Single kick at phase $0$: TEBD of the open-chain Floquet circuit ($\Delta t = 0.1$, single precision; PyTorch script \texttt{scripts/\allowbreak single\_kick\_mps\_torch.py} with the gates of \texttt{rust/\allowbreak examples/\allowbreak floquet\_open.rs}), $L = 48$, $\sigma^z$ kick on site $24$, $h = 1$, bond dimensions $\chi = 512$, $1024$, $2048$; $\chi = 1024$ and $2048$ agree to $1\%$ for $\tau < 5.3$ (singlet) and $5.5$ ($m_\perp$). Quench (``KJMA sweep''): Poisson jump trajectories of the Floquet circuit from $\ket{-}^{\otimes L}$ with the noise~\eqref{eq:kjma-dep}, as in Sec.~\ref{sec:kjma-rho} ($\Delta t = 0.1$, 224 trajectories per $(L, \gamma)$, $L = 12$--$24$; \texttt{rust/examples/floquet\_traj\_bond.rs}, Leonardo), here $L = 24$ and $\gamma \ge 0.01$; at smaller $\gamma$ the runs last past the time one region fills the ring.
+\begin{center}
+\begin{tabular}{lcccc}
+\toprule
+signal & $w$ & $a$ & $b$, one kick ($L = 48$) & $b$, quench \\
+\midrule
+$m_\perp$ & $1$ & $4$ & $4.00 \pm 0.10$ & $4.02 \pm 0.12$ ($L = 24$) \\
+singlet gap $1 - 4n_s$ & $2$ & $8$ & $2.01$ & $2.03$--$2.08$ ($L = 24$) \\
+three-site $g_3$ & $3$ & $12$ & -- & $4.05$, $4.88$ (exact $\rho$, $L = 8$, $10$) \\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{itemize}
+\item $m_\perp$ (Figs.~\ref{fig:kjma-bp}, \ref{fig:kjma-heat-mperp}): fits of $4 + b_p\tau$ over every window from $\tau = 0$--$2$ to $\tau = 4$--$5.4$ give $3.86$--$4.16$; the quench gives $4.13$, $4.11$, $4.17$, $3.66$ at $\gamma = 0.01$, $0.025$, $0.05$, $0.1$ (mean and standard error over $\gamma$). The local slope $dK_\perp/d\tau$ oscillates between $\approx 2$ and $5$ with the precession: $b_p$ is its average.
+\item Singlet (Figs.~\ref{fig:kjma-heat-singlet}, \ref{fig:kjma-singlet-fit}): $8 + 2.01\tau$ over $\tau = 1$--$5.2$ (free intercept: $7.23 + 2.23\tau$); quench $b = 2.03$ (weighted by the errors) and $2.08$ (each $\gamma$ the same weight) over $t \le 8$. The fit-free $2(Y/\gamma - 8t)/t^2$ of the single kick stays at $1.98$--$2.02$ for $\tau = 2$--$5.2$.
+\item Three-site (Fig.~\ref{fig:kjma-triple}): exact $\rho$ at $L = 8$, $10$, xyz noise, fit over $t \le 2$; $b_3$ falls with $\gamma$ as $b_p$ does ($L = 10$: $4.88$, $4.77$, $4.48$, $4.08$, $3.55$ at $\gamma = 0.01$, $0.02$, $0.05$, $0.1$, $0.2$), and $m_\perp$ of the same runs gives $b_p = 4.64$, $4.82$ at $\gamma = 0.01$. At these sizes the fronts of one kick meet by $t \approx 1$, so these are not infinite-size values; the planned scan at $L = 16$--$28$ (Floquet $\rho$ and trajectories, \texttt{data/bashes/scar\_xyz/}) measures $g_3$, $\sum_j\langle R\rangle$ and $m_\perp$ in the same runs.
+\item Check of Eq.~\eqref{eq:kjma-rate} with $a = b = 4$ against the measured $\Ge$ of the $L = 24$ quench: $0.163$, $0.279$, $0.432$, $0.690$ against $0.172$, $0.309$, $0.440$, $0.655$ at $\gamma = 0.01$, $0.025$, $0.05$, $0.1$ (ratios $0.95$, $0.90$, $0.98$, $1.05$). The kernel is not exactly linear: it rises to $\approx 9$ in the first unit of $\tau$, above $4 + 4\tau$ (Fig.~\ref{fig:kjma-heat-mperp}).
+\end{itemize}
+
+\paragraph{Why the singlet $b$ is half the $m_\perp$ $b$.} Both come from the same kick and the same state (Fig.~\ref{fig:kjma-plateau}):
+\begin{itemize}
+\item \emph{Same region.} The outer parts of the two profiles coincide (at $\tau = 4$, $d_j$ and $4\langle R\rangle$ are $0.22$, $0.25$ at $r = -8$ and $0.28$, $0.25$ at $r = +8$), so the damaged region grows at the same rate for both.
+\item \emph{Different plateau.} In the core ($\lvert r\rvert \le 3$) $d_j \approx 0.62$--$0.65$, but $4\langle R\rangle \approx 0.42$--$0.46$ for $\tau \ge 3$. The sums grow at $1.65$ and $1.08$ per unit $\tau$ over $\tau = 2$--$5.2$ ($b = 3.3$ and $2.15$ in that window): ratio $0.65$, the ratio of the plateaus.
+\item \emph{What the core looks like.} The local transverse length is $\lvert\mathbf m_{\perp,j}\rvert \approx 0.37$--$0.41$, but neighbours are still mostly in the triplet: $\langle\boldsymbol\sigma_j\cdot\boldsymbol\sigma_{j+1}\rangle = 1 - 4\langle R\rangle \approx 0.54$--$0.58$. Two independent spins of length $0.4$ would give at most $0.16$, so this alignment is a connected correlation. The damaged region is a domain that has lost its direction but kept much of its internal alignment.
+\end{itemize}
+$R$ is SU(2) invariant: it compares neighbours with each other and does not see a common rotation of the domain. $m_\perp$ compares every spin with the noiseless direction $\hat m_{\mathrm{ref}}(t)$ and sees the full loss. So $b$ is set by what the observable compares, not by its Pauli weight. $A_j$, $B_j$ compare with the reference direction (they rotate as $e^{3iht}$), so a three-site window inside the domain should be damaged at least as much as a single site: the expectation is $b_3 \gtrsim b_p$, not $b_3 \approx b_R$. The small-size values above agree with this ($b_3 \approx b_p$), but only the larger sizes can decide it.
+
+\paragraph{Consequence for the rate.} With $b_p = 4$ Eq.~\eqref{eq:kjma-rate} gives $\Ge(m_\perp) \to \sqrt{2\gamma}$ as $\gamma \to 0$, and the singlet gap ($b \approx 2$) $\to \sqrt\gamma$, both under the assumption that the kernels stay linear beyond $\tau \approx 5.5$, which no run reaches yet. The speed of the damage enters only through $4hv$, and Sec.~\ref{sec:speed} shows that it is set on the scar background, far below the thermalization velocity of $H$.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{mperp_bp_check.png}
+\caption{$b_p$ of $m_\perp$ from one kick and from the quench. (a) Quench, $L = 24$, $\gamma \ge 0.01$: $-\ln m_\perp/\gamma$ with $4t + b_pt^2/2$ (band: $\pm$ error) and the integrated single kick (dashed). (b) Single kick at phase $0$, $K_\perp = 2\sum_jd_j$, with $4 + b_p\tau$; grey: $\chi$ not converged. (c) $b_p$ of every fit window of the single kick against its end. (d) $b_p$ of every $\gamma$ of the quench, $L = 20$, $24$ (\texttt{plot\_scripts/mperp\_bp\_check.py}, \texttt{data/kjma\_sweep/}, \texttt{data/single\_kick\_mps/torch\_f32/}).}
+\label{fig:kjma-bp}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.62\textwidth]{single_kick_phase0_heatmap_mperp.png}
+\caption{One $\sigma^z$ kick on $\ket{-}^{\otimes48}$ at phase $0$, MPS. Top: $d_j = 1 - \mathbf m_j\cdot\hat m_{\mathrm{ref}}(\tau)$; cyan: the level $0.02$, dotted: linear fits of it. Middle: $K_\perp = 2\sum_jd_j$ for $\chi = 512$, $1024$, $2048$, with $4 + b_p\tau$ and a line with free intercept. Bottom: local slope $dK_\perp/d\tau$. Grey: $\chi = 1024$ and $2048$ differ by more than $1\%$ (\texttt{plot\_scripts/single\_kick\_phase0\_heatmap.py --obs mperp}).}
+\label{fig:kjma-heat-mperp}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.62\textwidth]{single_kick_phase0_heatmap.png}
+\caption{As Fig.~\ref{fig:kjma-heat-mperp} for the singlet weight: $\langle R_{j,j+1}\rangle$ (top, cyan: level $0.02$), $K = 8\sum_j\langle R_{j,j+1}\rangle$ with $8 + b\tau$ (middle) and $dK/d\tau$ (bottom) (\texttt{plot\_scripts/single\_kick\_phase0\_heatmap.py}).}
+\label{fig:kjma-heat-singlet}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{singlet_gap_fit_L24.png}
+\caption{Singlet gap in the quench, $L = 24$, $\gamma \ge 0.01$. Left: $-\ln[1 - 4n_s]/\gamma$ with the fit $8t + bt^2/2$ over $t \le 8$ (shaded) and the integrated single kick at phase $0$ (black). Right: the fit-free $b$, $2(Y/\gamma - 8t)/t^2$ (\texttt{plot\_scripts/plot\_singlet\_gap.py}, \texttt{data/kjma\_sweep/singlet\_avrami.csv} from \texttt{plot\_singlet\_avrami.py}).}
+\label{fig:kjma-singlet-fit}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{kjma_plateau.png}
+\caption{Front and plateau of one kick at phase $0$ (MPS, $L = 48$, $\chi = 2048$, $\tau \le 5.2$). (a) $d_j$ of $m_\perp$ (solid, per site) and $4\langle R_{j,j+1}\rangle$ (dashed, per bond) at $\tau = 1$--$5$. (b) Their sums ($= K/2$) with straight lines over $\tau = 2$--$5.2$. (c) Core average ($\lvert r\rvert \le 3$) of $d_j$, the local transverse length $\lvert\mathbf m_{\perp,j}\rvert$, $4\langle R\rangle$ and the neighbour alignment $1 - 4\langle R\rangle$ (\texttt{plot\_scripts/kjma\_plateau.py}).}
+\label{fig:kjma-plateau}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{triple_fit.png}
+\caption{Three-site coherence, exact $\rho$, $L = 8$ (left) and $10$ (right), xyz noise. Top: $-\ln O/\gamma$, $O = g_3^2$, with $24t + b_3t^2$ fitted over $t \le 2$ (dashed) and the dissipation-only $24t$ (dotted). Bottom: the fit-free $b_3$, $(-\ln O/\gamma - 24t)/t^2$, and for comparison $2(Y_\perp - 4t)/t^2$ of $m_\perp$ at $\gamma = 0.01$ (\texttt{states --triple 1}, \texttt{plot\_scripts/plot\_triple.py}, \texttt{data/triple\_lindblad/}).}
+\label{fig:kjma-triple}
+\end{figure}
+
+%----------------------------------------------------------------------
 \subsection{What is established and what is open}
 \label{sec:kjma-summary}
 
@@ -273,9 +389,10 @@ Established:
 \item One kick nucleates a region that grows ballistically and stays damaged (Fig.~\ref{fig:kjma-one}).
 \item Regions of different kicks move through each other; where they overlap, their damages add (Figs.~\ref{fig:kjma-two-z}, \ref{fig:kjma-two-dep}).
 \item A jump on a damaged bond adds in proportion to the undamaged part (Eq.~\eqref{eq:kjma-bond}, Fig.~\ref{fig:kjma-jumps-30}), and the Avrami counting reproduces the averaged $\rho$ at $L = 12$ to $0.003$ (Fig.~\ref{fig:kjma-rho}).
+\item The decay of a local signal follows the kernel of one kick at phase $0$: $-\ln S/\gamma = at + bt^2/2$, with $a = 4w$ set by the Pauli weight and $b = 4hv$ by the front speed times the plateau of the damage (Sec.~\ref{sec:kjma-velocity}). $m_\perp$: $b_p = 4.00 \pm 0.10$ (one kick) and $4.02 \pm 0.12$ (quench); singlet gap: $b = 2.01$ and $2.03$--$2.08$. The singlet $b$ is lower because the SU(2)-invariant $R$ does not see the loss of direction of the damaged domain (Fig.~\ref{fig:kjma-plateau}).
 \item The fidelity with the precessing product state stays constant between jumps. The singlet weight and entanglement show the growth of the damaged branch (Figs.~\ref{fig:kjma-fidelity}, \ref{fig:kjma-bonddim}). The pulse experiment shows that $m_\perp$ can decay during a noiseless interval, when the total tower weight is conserved (Fig.~\ref{fig:kjma-pulses}).
 \end{itemize}
-Record $W_L(t)$, $m_\perp(t)$ and the mean singlet weight $\bar r(t)=L^{-1}\sum_j r_j(t)$ in the same runs at several $\gamma$ and $L$. Two measurements remain open.
+What sets the speeds of the damage, and so $b$, is not derived: it lies far below the speed limits of $H$ (Sec.~\ref{sec:speed}). Record $W_L(t)$, $m_\perp(t)$ and the mean singlet weight $\bar r(t)=L^{-1}\sum_j r_j(t)$ in the same runs at several $\gamma$ and $L$. Two measurements remain open.
 \begin{enumerate}
 \item \emph{Local lifetime.} For ballistic fronts at speed $v$ and a seed rate $I\propto\gamma$, Eq.~\eqref{eq:kjma} predicts a time of order $(Iv)^{-1/2}$. Measure the $1/e$ time of $m_\perp$ and the time for $\bar r$ to reach a fixed fraction of its plateau. Fit their exponents separately and test whether rescaling either time by $\sqrt{\gamma}$ gives a constant in the weak-noise, large-$L$ regime. Measure $v$ independently from single-kick profiles. Use rings with $\ell^*=\sqrt{v/I}\ll L$ so that regions from different random kicks can meet before a front wraps around.
 \item \emph{Tower survival.} Track $-L^{-1}\ln W_L(t)$ at the same times and find its fixed-$a$ crossing. Measure both terms of Eq.~\eqref{eq:kjma-osc-sectors} to determine how much of the oscillation is carried outside the exact tower as its population falls. Their relative phase determines how the two contributions combine during a noiseless window.

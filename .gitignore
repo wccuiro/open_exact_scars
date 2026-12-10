@@ -1,6 +1,9 @@
 # generated output (csv, images); regenerate with the rust binaries and plot_scripts
 /data/
 
+# local reference papers
+/references/
+
 # build artifacts
 /rust/target/
 __pycache__/

@@ -422,3 +422,59 @@ impl SingletBonds {
         (self.bonds as f64 - corr) / 4.0
     }
 }
+
+/// Three-site transverse observables on the sites (j, j+1, j+2), averaged over j: A_j + iB_j = (σˣ + iσʸ)^{⊗3}, i.e.
+/// A = σˣσˣσˣ − σˣσʸσʸ − σʸσˣσʸ − σʸσʸσˣ and B = σʸσˣσˣ + σˣσʸσˣ + σˣσˣσʸ − σʸσʸσʸ (Hermitian, every string of
+/// weight 3: Re and Im of (cos θ + i sin θ)³ with cos → σˣ, sin → σʸ). A rotation of every spin by φ about z rotates
+/// (A, B) by 3φ, so ⟨A⟩² + ⟨B⟩² does not see the precession; on |−⟩^⊗L at γ = 0, ⟨A⟩ = −cos 3ht, ⟨B⟩ = −sin 3ht.
+/// Windows j = 0 … L − 1 (sites mod L) on the ring, j = 0 … L − 3 on the open chain.
+pub struct TripleCoherence {
+    /// (orbit, ±1/√p_O) of every string of A and of B
+    terms: [Vec<(usize, f64)>; 2],
+    windows: usize,
+}
+
+/// The Pauli strings of A_j and B_j (TripleCoherence) for every window j, with their signs ±1: [strings of A, strings
+/// of B]. Windows j = 0 … L − 1 (sites mod L) on the ring, j = 0 … L − 3 on the open chain. Shared with the Floquet ρ
+/// code (`floquet::triple`), which reads the same strings off the full Pauli basis.
+pub fn triple_strings(l: usize, periodic: bool) -> [Vec<(Pauli, f64)>; 2] {
+    assert!(l >= 3, "three-site observable needs L >= 3");
+    let windows = if periodic { l } else { l - 2 };
+    let mut terms = [Vec::new(), Vec::new()];
+    for j in 0..windows {
+        // axis 0 = σˣ, 1 = σʸ on each of the three sites; the term of (σˣ + iσʸ)^⊗3 is i^{n_y}
+        for code in 0..8usize {
+            let axes = [code & 1, (code >> 1) & 1, (code >> 2) & 1];
+            let p = (0..3).map(|k| Pauli::single(axes[k], (j + k) % l)).reduce(Pauli::times_disjoint).unwrap();
+            let (part, sign) = match axes.iter().sum::<usize>() {
+                0 => (0, 1.0),
+                1 => (1, 1.0),
+                2 => (0, -1.0),
+                _ => (1, -1.0),
+            };
+            terms[part].push((p, sign));
+        }
+    }
+    terms
+}
+
+impl TripleCoherence {
+    pub fn new(liou: &Liouvillian, periodic: bool) -> Self {
+        let s = &liou.sector;
+        let windows = if periodic { s.l } else { s.l - 2 };
+        let terms = triple_strings(s.l, periodic).map(|part| {
+            part.into_iter()
+                .map(|(p, sign)| {
+                    let o = s.orbit(p);
+                    (o, sign / (s.period[o] as f64).sqrt())
+                })
+                .collect()
+        });
+        TripleCoherence { terms, windows }
+    }
+
+    /// [⟨A⟩, ⟨B⟩], the averages of ⟨A_j⟩, ⟨B_j⟩ over the windows.
+    pub fn measure(&self, v: &[f64]) -> [f64; 2] {
+        self.terms.each_ref().map(|t| t.iter().map(|&(o, c)| v[o] * c).sum::<f64>() / self.windows as f64)
+    }
+}

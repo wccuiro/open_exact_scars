@@ -339,6 +339,41 @@ pub fn per_site_expectations(psi: &[Amp], l: usize) -> [Vec<f64>; 3] {
     m
 }
 
+/// Σ_j ⟨ψ|R_{j,j+1}|ψ⟩ on the ring, R the singlet projector: ⟨R_{j,k}⟩ = Σ_a |ψ(a) − ψ(b)|²/2 over the a with j up and k
+/// down, b = a with both flipped. Sequential (called once per trajectory inside the parallel loop over trajectories).
+pub fn singlet_sum(psi: &[Amp], l: usize) -> f64 {
+    (0..l)
+        .map(|j| {
+            let (bj, bk) = (1usize << j, 1usize << ((j + 1) % l));
+            (0..psi.len())
+                .filter(|a| a & bj == 0 && a & bk != 0)
+                .map(|a| {
+                    let b = a ^ bj ^ bk;
+                    let d = [psi[a][0] - psi[b][0], psi[a][1] - psi[b][1]];
+                    (d[0] * d[0] + d[1] * d[1]) / 2.0
+                })
+                .sum::<f64>()
+        })
+        .sum()
+}
+
+/// [⟨A⟩, ⟨B⟩] of a state vector, A_j + iB_j = (σˣ + iσʸ)^⊗3 = 8 σ⁺_j σ⁺_{j+1} σ⁺_{j+2} (σ⁺ = |↑⟩⟨↓|) averaged over the L
+/// windows of the ring (liouville::TripleCoherence): ⟨A_j + iB_j⟩ = 8 Σ_s conj ψ(s) ψ(s | m) over the s with the three
+/// bits m of the window up. Sequential (called once per trajectory inside the parallel loop over trajectories).
+pub fn triple_expectation(psi: &[Amp], l: usize) -> [f64; 2] {
+    let mut sum = [0.0f64; 2];
+    for j in 0..l {
+        let m = (0..3).fold(0usize, |acc, k| acc | 1usize << ((j + k) % l));
+        for s in (0..psi.len()).filter(|s| s & m == 0) {
+            let (u, d) = (psi[s], psi[s | m]);
+            // conj(u) · d
+            sum[0] += u[0] * d[0] + u[1] * d[1];
+            sum[1] += u[0] * d[1] - u[1] * d[0];
+        }
+    }
+    sum.map(|x| 8.0 * x / l as f64)
+}
+
 /// Amplitudes of the product state with spin j along the unit vector bloch[j]: cos(θ/2)|↑⟩ + e^{iφ} sin(θ/2)|↓⟩.
 pub fn product_amplitudes(bloch: &[[f64; 3]]) -> Vec<Amp> {
     let spins: Vec<[Amp; 2]> = bloch

@@ -1,0 +1,211 @@
+\section{Speed limits and the velocity of the damage}
+\label{sec:speed}
+
+The KJMA picture (Sec.~\ref{sec:kjma}) turns the decay rate into the growth of the damage of one kick, and that growth into a speed (Sec.~\ref{sec:kjma-velocity}). This chapter compares that speed with the speeds that $H$ itself can supply: the rigorous Lieb--Robinson bound (Sec.~\ref{sec:speed-lr}), the spreading of operators at infinite temperature, i.e.\ the butterfly or thermalization velocity (Sec.~\ref{sec:speed-otoc}), the quantum speed limits of the fidelity (Sec.~\ref{sec:speed-qsl}), and the light cones on the scar background itself (Sec.~\ref{sec:speed-scar}). The result: the damage spreads far below every speed of the bulk. The reason it is slower is a kinetic constraint of the scar Hamiltonian (Sec.~\ref{sec:speed-kinetic}). Its actual value is not derived: the candidates tried, one or two flips and a golden-rule production, fail (Sec.~\ref{sec:speed-fail}). Sec.~\ref{sec:speed-summary} collects the velocities.
+
+\paragraph{Hamiltonians.} Four variants of $H = H_I + hS^z_{\mathrm{tot}}$, $h = 1$: uniform couplings, random $c$ (seed 1, Sec.~\ref{sec:model}), and both with the Dzyaloshinskii--Moriya term $\mathbf D\cdot\sum_j \mathbf S_j\times\mathbf S_{j+1}$, $\mathbf D = (1, 1, 1)$. Velocities are in sites per unit time; $v^\pm$ for fronts moving to larger or smaller $j$. Code: \texttt{rust/src/speed\_limit.rs} and binary \texttt{speed\_limit} (terms, Lanczos, scar cones, typicality and Pauli-basis OTOCs; tests \texttt{rust/tests/speed\_limit.rs}), \texttt{plot\_scripts/speed\_limit\_lr\_bounds.py}, \texttt{speed\_limit\_ed.py}, \texttt{plot\_speed\_limit.py}; data in \texttt{data/speed\_limit/}.
+
+%----------------------------------------------------------------------
+\subsection{Lieb--Robinson bounds}
+\label{sec:speed-lr}
+
+\paragraph{Interaction picture.} $R_{j,j+1} = (1 - \boldsymbol\sigma_j\cdot\boldsymbol\sigma_{j+1})/4$, so every dressing term $a_\alpha R_{j,j+1}\sigma^\alpha_{j+2}$ contains the one-site term $(a_\alpha/4)\,\sigma^\alpha_{j+2}$ (likewise for $b$), and the field is $\tfrac h2\sum_j\sigma^z_j$. All one-site terms are moved into $U_0(t) = \prod_j e^{-ith^{(1)}_j}$. Because $U_0$ is a product over sites, the norms $\lVert[A(t), B]\rVert$ for one-site $A$, $B$, the norms of the remaining terms $h_X$, and whether two of them commute are the same as without $U_0$. Each remaining term enters with its shifted norm $J_X = [\lambda_{\max}(h_X) - \lambda_{\min}(h_X)]/2$: an identity shift does not change the dynamics.
+
+\paragraph{Graph bound.} With $M_{XY} = 2J_X$ if $[h_X, h_Y] \ne 0$ ($X \ne Y$, computed exactly in the Pauli algebra, not from overlapping supports) and $0$ otherwise,
+\begin{equation}
+\lVert[A(t), B]\rVert \le 2\lVert A\rVert\,\lVert B\rVert \sum_{X \ni A,\; Y \ni B}\big[e^{Mt} - \mathds 1\big]_{XY}.
+\label{eq:speed-lr}
+\end{equation}
+On the ring $M$ is translation invariant (random $c$: over a supercell), and the front of $e^{Mt}$ moves at
+\begin{equation}
+v_{\mathrm{LR}}^\pm = \inf_{\mu > 0}\frac{\lambda_{\max}\big(M(\pm\mu)\big)}{\mu}, \qquad M(\mu)_{ab} = \sum_{\delta j} M_{(0,a),(\delta j,b)}\,e^{\mu\,\delta j},
+\label{eq:speed-bloch}
+\end{equation}
+with $a, b$ the terms of one unit cell. Four decompositions of $H$ into terms $h_X$: \emph{naive} (the 4-site bond term with its one-site parts, $J = \lVert h\rVert$), \emph{block} (the 4-site bond term without one-site parts), \emph{split} (the bond term split by support: two 3-site, one 2-site and one 4-site group, equal supports of neighbouring bonds merged), and \emph{Pauli} (every string of weight $\ge 2$ its own term, $J = \lvert c_P\rvert$). For random $c$ either the worst case over the box $c_{\alpha\alpha} \in [0.5, 1.5]$ ($J_X$ is convex in $c$, so its maximum is at a corner, and $\lambda_{\max}$ of a non-negative matrix grows with its entries) or the seed-1 realization of $L = 20$ as a supercell.
+
+\begin{center}
+\begin{tabular}{lcccc}
+\toprule
+decomposition & uniform & random $c$ & uniform + DM & random $c$ + DM \\
+\midrule
+naive & $182.9$ & $203.0$ ($187.8$) & $189.4$ & $208.9$ ($194.2$) \\
+block & $132.3$ & $172.4$ ($138.6$) & $140.2$ & $178.6$ ($146.3$) \\
+split & $128.8$ & $178.3$ ($145.6$) & $139.0$ & $188.9$ ($156.0$) \\
+Pauli & $136.7$ & $174.2$ ($141.1$) & $147.6$ & $185.4$ ($152.0$) \\
+\bottomrule
+\end{tabular}
+\end{center}
+Random $c$: worst case over the box, in parentheses the seed-1 realization. $v^+ = v^-$ to $10^{-12}$ in every case. Check: on a finite ring the arrival time of $[e^{Mt}]$ at a fixed level gives $130$--$146$ against the Bloch values $132$--$148$ (\texttt{lr\_front\_check.csv}). So $v_{\mathrm{LR}} \approx 130$ (uniform) to $\approx 180$ (random $c$ + DM, worst case). These numbers are large because the bound gives every path in the commutation graph the full norm of every term: for the block decomposition $J_X = 3.30$ (uniform) and every block fails to commute with six others, and $v_{\mathrm{LR}}/J_X = 40$.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{lr_bounds_comparison.png}
+\caption{(a) Lieb--Robinson velocity, Eq.~\eqref{eq:speed-bloch}, for the four decompositions and the four Hamiltonians; random $c$: worst case $c = 1.5$ (bars) and the seed-1 ring of $L = 20$ (black ticks). (b) Measured fronts, from the operator-norm commutator at $L = 10$ to the singlet front of one kick on the scar state (Secs.~\ref{sec:speed-otoc}, \ref{sec:speed-scar}); dashed: best $v_{\mathrm{LR}}$ (\texttt{speed\_limit\_lr\_bounds.py}, \texttt{plot\_speed\_limit.py}, \texttt{data/speed\_limit/lr\_bounds.csv}, \texttt{velocities\_summary.csv}).}
+\label{fig:speed-lr}
+\end{figure}
+
+%----------------------------------------------------------------------
+\subsection{Operator spreading at infinite temperature: the thermalization velocity}
+\label{sec:speed-otoc}
+
+\paragraph{Definitions.} $A(t) = U^\dagger\sigma^a_{i_0}U$, $i_0 = L/2$, $B = \sigma^b_j$, $r = j - i_0$:
+\begin{equation}
+C_{ab}(r, t) = \frac{\lVert[A(t), B]\rVert_F}{2\cdot 2^{L/2}}, \qquad N_{ab}(r, t) = \lVert[A(t), B]\rVert_{\mathrm{op}} .
+\end{equation}
+$C$ is the infinite-temperature OTOC: with $A(t) = \sum_P a_P P$, $\sum\lvert a_P\rvert^2 = 1$, $C_{ab}^2$ is the weight of the strings whose factor on site $j$ anticommutes with $\sigma^b$. $C \le N/2$ always. $C_{\mathrm{rms}}$ is the root mean square over $a, b \in \{x, y, z\}$. Methods: exact diagonalization for $L \le 12$ (operator norm by Lanczos at $L = 10$), pure-state typicality for $C_{zz}$, $C_{xx}$ at $L = 14$, and the exact Heisenberg evolution in the Pauli basis at $L = 8$ as a check.
+
+\paragraph{Fronts.} The first time $C$ (or $N/2$) reaches $\theta$ at distance $r$, fitted linearly in $r$ (Figs.~\ref{fig:speed-otoc}, \ref{fig:speed-otoc-scaling}):
+\begin{center}
+\begin{tabular}{lcccc}
+\toprule
+front & uniform & random $c$ ($v^+$/$v^-$) & uniform + DM & random $c$ + DM \\
+\midrule
+$N/2 = 0.01$, $L = 10$ & $116$ & $115$/$126$ & $118$/$118$ & $115$/$129$ \\
+$N/2 = 0.1$, $L = 10$ & $40$ & $39$/$44$ & $41$/$41$ & $39$/$45$ \\
+$C_{\mathrm{rms}} = 0.1$, $L = 12$ & $19.0$ & $20.4$/$18.5$ & $19.3$/$19.0$ & $20.5$/$18.4$ \\
+$C_{zz} = 0.1$, $L = 14$ & $15.0$ & $15.5$/$14.8$ & $15.3$/$15.0$ & $15.7$/$14.8$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+The fronts depend on the threshold: $C_{zz}$ at $L = 14$ (uniform) gives $21.0$, $15.0$, $11.0$ for $\theta = 0.05$, $0.1$, $0.2$. They cross the whole chain by $t \approx 0.3$, so they are early-time velocities of chains of at most 14 sites; the velocity-dependent Lyapunov exponent $\lambda(v) = t^{-1}\ln C_{\mathrm{rms}}(vt, t)$ at $L = 12$ is still negative for every $v \ge 1$ over these times (Fig.~\ref{fig:speed-otoc-scaling}d), so no asymptotic butterfly velocity can be read off. As an order of magnitude, a local operator is scrambled at
+\begin{equation}
+v_B \approx 15\text{--}20
+\end{equation}
+sites per unit time in a generic state of $H$. This is what we call the thermalization velocity: the speed at which a local perturbation becomes invisible to local probes at infinite temperature. It is consistent with the closed-system thermalization of the N\'eel states ($\Ge \approx 4.8$--$5$, Sec.~\ref{sec:states}), which needs scrambling over only a few sites. The ordering $v_{\mathrm{LR}} \ge v_{\mathrm{op}} \ge v_B$ holds for every variant, and the DM term changes $v_B$ by at most $2\%$.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{otoc_lightcones.png}
+\caption{Infinite-temperature OTOC $C_{\mathrm{rms}}(r, t)$, exact diagonalization at $L = 12$, for the four Hamiltonians. Contours $C_{\mathrm{rms}} = 0.01$ (white) and $0.1$ (cyan); dashed: linear fit $\pm v_B$; dotted: $C_{zz} = 0.1$ from typicality at $L = 14$ (\texttt{speed\_limit\_ed.py}, \texttt{speed\_limit otoc-typ}, \texttt{plot\_speed\_limit.py}, \texttt{data/speed\_limit/ed\_commutator\_*}, \texttt{otoc\_typ\_*}).}
+\label{fig:speed-otoc}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{otoc_vs_opnorm_scaling.png}
+\caption{(a) Fronts of the operator-norm commutator ($N/2 = 0.1$, solid) and the OTOC ($C_{\mathrm{rms}} = 0.1$, dashed) for $L = 6$--$12$ and typicality at $L = 14$ (random $c$ + DM). (b) Arrival times at $\theta = 0.1$ against $r$ (uniform), with the retarded commutator on the scar state for comparison (Sec.~\ref{sec:speed-scar}). (c) Asymmetry $v^+ - v^-$. (d) Velocity-dependent Lyapunov exponent at $L = 12$ (\texttt{plot\_speed\_limit.py}).}
+\label{fig:speed-otoc-scaling}
+\end{figure}
+
+%----------------------------------------------------------------------
+\subsection{Quantum speed limits}
+\label{sec:speed-qsl}
+
+For a pure state with energy spread $\Delta E$, mean energy $E$ above the ground energy $E_0$ (and below $E_{\max}$), the Bures angle $\mathcal L(t) = \arccos\sqrt{F(t)}$, $F(t) = \lvert\langle\psi\vert e^{-iHt}\vert\psi\rangle\rvert^2$, cannot reach $\mathcal L$ before
+\begin{equation}
+\tau_{\mathrm{MT}}(\mathcal L) = \frac{\mathcal L}{\Delta E}, \qquad
+\tau_{\mathrm{ML}}(\mathcal L) = \frac{\alpha(\mathcal L)}{E - E_0}, \qquad
+\tau^*_{\mathrm{ML}}(\mathcal L) = \frac{\alpha(\mathcal L)}{E_{\max} - E}
+\end{equation}
+(Mandelstam--Tamm, Margolus--Levitin and its dual), with $\alpha(\mathcal L) = \min_{\phi \in [2\mathcal L, \pi]}\tfrac\phi2\big(1 - \sqrt{1 - \sin^2\mathcal L/\sin^2(\phi/2)}\big)$ the two-level minimum. Probe states: the scar state, the scar state kicked by $\sigma^z_{L/2}$ at $t = 0$ and at $t = 5$, the two N\'eel states, a random bulk product state, and the tower GHZ state $(\ket{\uparrow\cdots\uparrow} + \ket{\downarrow\cdots\downarrow})/\sqrt2$; $E_0$, $E_{\max}$ and $F(t)$ by exact diagonalization ($L \le 12$) and Lanczos with full reorthogonalization ($L = 12$--$16$, checked against direct evolution to $10^{-15}$).
+
+\paragraph{Results} (Fig.~\ref{fig:speed-qsl}).
+\begin{itemize}
+\item Every bound holds at every time. For $F = 1/2$ ($\mathcal L = \pi/4$) the Mandelstam--Tamm bound is within $8\%$ of the actual time for every probe state ($\tau_{\mathrm{MT}}/t_{1/2} = 0.92$--$1.00$ at $L = 12$, exactly $1$ for the two-level GHZ state): at short times every $F(t)$ falls as $e^{-\Delta E^2t^2}$. The Margolus--Levitin bounds are $2$--$20$ times looser.
+\item $\Delta E \propto \sqrt L$ for every state, from $\Delta E/\sqrt L = h/2$ (scar) to $\approx 2.7$ (x-N\'eel). For the scar state the spins precess independently, $F(t) = \cos^{2L}(ht/2)$ exactly: it is orthogonal at $t = \pi/h$ for every $L$, while the orthogonality bound $\pi/(2\Delta E) = \pi/(h\sqrt L)$ goes to zero.
+\end{itemize}
+So the quantum speed limits bound how fast the \emph{global} state becomes distinguishable, which for any state of a chain takes a time $\propto 1/\sqrt L$, the same extensivity as the fidelity decay $e^{-2\gamma Lt}$ under noise (Sec.~\ref{sec:kjma-fidelity}). They carry no information about how fast damage moves in space and are not the limit sought here.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{qsl_bounds_vs_actual.png}
+\caption{Quantum speed limits. (a) $\Delta E/\sqrt L$ of the probe states (random $c$) and the bandwidth density $(E_{\max} - E_0)/2L$. (b) $F(t)$ (solid) against the Mandelstam--Tamm curve $\cos^2(\Delta E\,t)$ (dotted), random $c$, $L = 12$. (c) Bounds on the time to $F = 1/2$ against the actual time, $L = 4$--$12$, four Hamiltonians. (d) Orthogonality bound against the first minimum of $F$ (\texttt{speed\_limit\_ed.py}, \texttt{speed\_limit qsl-large}, \texttt{plot\_speed\_limit.py}, \texttt{data/speed\_limit/ed\_qsl\_summary.csv}, \texttt{qsl\_summary\_*}).}
+\label{fig:speed-qsl}
+\end{figure}
+
+%----------------------------------------------------------------------
+\subsection{Light cones on the scar background}
+\label{sec:speed-scar}
+
+Kick $\sigma^\alpha_{i_0}$ on the scar state $\ket{\psi_0(t_k)}$ (Sec.~\ref{sec:model}, reference 1) at $t_k = 0$ (phase $0$) or $t_k = 5$ (a high-energy kick: mean energy $\approx +2.4$ against $\approx -1.0$ at $t_k = 0$), then evolve with $H$. Two cones:
+\begin{itemize}
+\item the retarded commutator on the scar state, $G_{\alpha\beta}(r, t) = \lvert\langle\psi_0\vert[\sigma^\beta_j(t), \sigma^\alpha_{i_0}]\vert\psi_0\rangle\rvert = 2\lvert\operatorname{Im}\langle\psi_0(t)\vert\sigma^\beta_j\vert\psi_k(t)\rangle\rvert$, the linear response of the scar to the kick, front at $G = 0.1$;
+\item the singlet weight $\langle R_{j,j+1}\rangle$ of the kicked state, front at $0.02$.
+\end{itemize}
+Exact state vectors, $L = 16$ (random $c$ also $L = 20$):
+\begin{center}
+\begin{tabular}{lcccc}
+\toprule
+front & uniform & random $c$ & uniform + DM & random $c$ + DM \\
+\midrule
+$G = 0.1$, $t_k = 0$ & $2.8$ & $3.5$/$2.7$ & $2.3$/$3.4$ & $2.4$/$3.4$ \\
+$\langle R\rangle = 0.02$, $t_k = 0$ & $2.9$ & $2.8$/$3.0$ & $4.1$/$2.8$ & $3.9$/$2.9$ \\
+$G = 0.1$, $t_k = 5$ & $2.0$ & $4.5$/$1.9$ & $5.0$/$1.6$ & $5.2$/$1.7$ \\
+$\langle R\rangle = 0.02$, $t_k = 5$ & $6.4$ & $6.3$/$6.5$ & $7.0$/$5.2$ & $6.8$/$5.6$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+(random $c$, $L = 20$, $t_k = 0$: $G$ $2.8$/$3.0$, $\langle R\rangle$ $3.1$/$3.0$.) On the scar background a kick spreads at $2$--$7$ sites per unit time: 3--10 times below $v_B$ and $\approx 40$ times below $v_{\mathrm{LR}}$ (Fig.~\ref{fig:speed-lr}b, Fig.~\ref{fig:speed-otoc-scaling}b). The front of a single kick is not one number either: in the long open chain ($L = 48$, MPS, phase $0$, Sec.~\ref{sec:kjma-velocity}) each level of the profile moves at its own constant speed. For $\langle R\rangle = 0.01$, $0.02$, $0.04$, $0.06$: $3.3$, $2.8$, $2.0$, $1.5$ over $t = 2$--$4$ and $3.4$, $2.7$, $1.8$, $1.4$ over $t = 4$--$6.5$; for the damage $d_j = 1 - \mathbf m_j\cdot\hat m_{\mathrm{ref}}$ of $m_\perp$ (Sec.~\ref{sec:kjma-velocity}) $3.7$ at $d = 0.02$, $2.4$ at $0.1$, $1.8$ at $0.2$, $1.4$ at $0.3$, $0.8$ at $0.4$ and $0.5$ at $0.5$ ($t = 1.5$--$5.5$). The distance between two levels grows $\propto t$, not $\propto\sqrt t$: the damage is a ballistic fan with no single front speed and no time scale (Figs.~\ref{fig:kjma-heat-singlet}, \ref{fig:kjma-heat-mperp}).
+
+%----------------------------------------------------------------------
+\subsection{Why the scar background is slow: a kinetic constraint}
+\label{sec:speed-kinetic}
+
+Every term of $H_I$ is $h_j = R_{j,j+1}\otimes D_j$, with the dressing $D_j$ acting on sites $j - 1$ and $j + 2$ (Sec.~\ref{sec:model}). $R$ and $D$ act on different sites, so $h_j\ket\psi = D_j R_{j,j+1}\ket\psi$ and
+\begin{equation}
+\lVert h_j\ket\psi\rVert \le \lVert D_j\rVert\,\sqrt{\langle R_{j,j+1}\rangle}.
+\label{eq:speed-constraint}
+\end{equation}
+A bond that is still a triplet carries no energy and moves nothing: around the scar the local energy scale is $\lVert D_j\rVert\sqrt{\langle R\rangle}$, not $\lVert D_j\rVert$. The bulk speeds $v_{\mathrm{LR}}$ and $v_B$ use the full norm of every bond; next to the tower only the bonds that already carry singlet weight act. This is why every front of Sec.~\ref{sec:speed-scar} is slow.
+
+\paragraph{Where flips are made.} Let $N(t) = \sum_j\big(1 - \hat m(t)\cdot\langle\boldsymbol\sigma_j\rangle\big)/2$ be the number of spins flipped relative to the noiseless direction $\hat m(t)$ (one kick: $N(0) = 1$). The field term cancels the precession of $\hat m$, and the SU(2)-invariant factor $R_{j,j+1}$ commutes with $\hat m\cdot\mathbf S_{\mathrm{tot}}$, so with $i[\mathbf a\cdot\boldsymbol\sigma, \hat m\cdot\boldsymbol\sigma/2] = -(\mathbf a\times\hat m)\cdot\boldsymbol\sigma$:
+\begin{equation}
+\frac{dN}{dt} = \sum_j\Big\langle R_{j,j+1}\big[(\mathbf a\times\hat m)\cdot\boldsymbol\sigma_{j+2} + (\mathbf b\times\hat m)\cdot\boldsymbol\sigma_{j-1}\big]\Big\rangle + (\text{anisotropic } c \text{ terms}).
+\label{eq:speed-production}
+\end{equation}
+\begin{itemize}
+\item Flips are made only on bonds with singlet weight, at most $(\lvert\mathbf a\times\hat m\rvert + \lvert\mathbf b\times\hat m\rvert)\sqrt{\langle R_{j,j+1}\rangle}$ per bond (Cauchy--Schwarz, as in Eq.~\eqref{eq:speed-constraint}).
+\item If $H_I$ is SU(2) symmetric ($\mathbf a = \mathbf b = 0$, $c \propto \mathds 1$), $N = 1$ at all times: the flip moves but no new flips are made, and the growth rate $b$ of the $m_\perp$ kernel is exactly zero (Sec.~\ref{sec:kjma-velocity}).
+\item Measured (\texttt{flip\_production}, $L = 16$, $h = 1$, 8 phases $\times$ 16 kicked sites, $t \le 3$): $98\%$ of the flips come from the linear dressings, $2\%$ from the anisotropic part of $c$. About half of the production is connected, $\langle R\sigma\rangle - \langle R\rangle\langle\sigma\rangle$, so a closure in local averages fails.
+\end{itemize}
+Equation~\eqref{eq:speed-production} says where flips are made, not how fast: its rate needs $\langle R\sigma\rangle$, which is the dynamics itself.
+
+%----------------------------------------------------------------------
+\subsection{What does not set the speed}
+\label{sec:speed-fail}
+
+\paragraph{One flip.} In the frame rotating with $hS^z_{\mathrm{tot}}$, keep only the flip-conserving part of $H_I$ (charge $q = 0$ under $\hat m\cdot\mathbf S_{\mathrm{tot}}$). For uniform couplings a single flip sees $H_{\mathrm{rot}}(t) = g(\varphi + t)\sum_j R_{j,j+1}$ with
+\begin{equation}
+g(\theta) = (\mathbf a + \mathbf b)\cdot\hat m(\theta) + \hat m^T c\,\hat m = 1 - 2\sqrt2\cos(\theta - \pi/4),
+\end{equation}
+and $\sum_j R_{j,j+1}$ has the one-flip dispersion $1 - \cos k$. The Floquet velocity is exactly $v_F = \bar g = 1$; the instantaneous maximum is $1 + 2\sqrt2 = 3.83$, but $g$ changes sign twice per period and the packet $n_r(t) = J_r(G(t))^2$, $G(t) = \int_0^t g(\varphi + s)\,ds$, breathes and refocuses (at $t \approx 3.4$ for $\varphi = 0$). Over $t = 2$--$6$ its fronts move at $0.4$--$0.7$, against $1.4$--$3.4$ for the full kick at $L = 48$, and $\sum_j\langle R\rangle$ stays at $1$ against $2.65$ at $t = 6$ (Fig.~\ref{fig:speed-magnon}). Random $c$ (factors $0.5$--$1.5$) changes nothing at $L \le 48$.
+
+\paragraph{Two flips.} The interacting two-flip sector ($q = 0$, uniform and random $c$, $L = 48$, Floquet operator built exactly) has a pair hop and range-3 assisted hops; its bound states move at $\le 0.93$, the continuum at $\le 1$ (centre of mass) stroboscopically. In real time, with the pair given unit weight from the start (an upper bound on what one produced pair contributes), it comes closest at the faint leading edge and falls behind at the body: over $t = 2$--$6$ its $\langle R\rangle = 0.01$ fronts move at $1.5$--$2.6$ (MPS $3.4$), its $0.04$ fronts at $0.4$--$1.2$ (MPS $1.9$), and $\sum_j\langle R\rangle$ saturates at $1.3$--$1.7$. Few-flip transport cannot carry the body of the damage: the body needs new flips.
+
+\paragraph{Golden rule.} Scale the flip-making parts of $H_I$ ($q = \pm1, \pm2$) by $\lambda$. If flips were made at a golden-rule rate, $(N - 1)/\lambda^2$ would collapse onto one curve. At $h = 1$, $L = 16$, it does not: at $t = 3$ it is $13.8$, $8.6$, $5.5$, $3.8$ for $\lambda = 0.25$, $0.5$, $0.75$, $1$, and the late slope grows as $\lambda^{0.7\text{--}0.9}$, not $\lambda^2$ (Fig.~\ref{fig:speed-golden}). The $t^2$ onset is exactly $\lambda^2$ ($c_2/\lambda^2 = 5.30$), but there is no constant second-order rate after it.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{mh1_fronts.png}
+\caption{$\log_{10}\langle R_{j,j+1}\rangle$ after one kick at phase $0$, $h = 1$, contours $0.01$, $0.02$, $0.04$, $0.06$. From left: the full dynamics (MPS, $L = 48$, $\chi = 2048$); one flip with the flip-conserving Hamiltonian, uniform and random $c$; two adjacent flips, uniform (\texttt{rust/src/magnon\_h1.rs}, \texttt{plot\_scripts/magnon\_h1.py}, \texttt{data/magnon\_h1/}).}
+\label{fig:speed-magnon}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{fp_B_collapse.png}
+\caption{Flip production with the flip-making parts of $H_I$ scaled by $\lambda$, $L = 16$, 8 phases $\times$ 4 kicked sites: $(N - 1)/\lambda^2$ at $h = 0$ (a; dashed: the exact $\lambda^2$ coefficient) and $h = 1$ (b); (c) late slopes of $N$ divided by $\lambda^2$; (d) crossover time from the $t^2$ onset to linear growth. A golden-rule rate would make the curves in (a), (b) and the points in (c) collapse (\texttt{rust/src/flip\_production.rs}, \texttt{plot\_scripts/flip\_production.py}, \texttt{data/flip\_production/REPORT.md}).}
+\label{fig:speed-golden}
+\end{figure}
+
+%----------------------------------------------------------------------
+\subsection{The ladder of velocities}
+\label{sec:speed-summary}
+
+\begin{center}
+\begin{tabular}{lc}
+\toprule
+velocity & sites per unit time \\
+\midrule
+Lieb--Robinson bound (best decomposition) & $129$--$179$ \\
+operator-norm commutator, $N/2 = 0.1$ ($L = 10$) & $39$--$45$ \\
+infinite-temperature OTOC $= 0.1$ ($L = 12$; $L = 14$), $v_B$ & $18$--$21$; $15$--$16$ \\
+one kick, $\langle R\rangle = 0.02$ ($L = 16$; $t_k = 5$) & $2.8$--$4.1$; $5.2$--$7.0$ \\
+one kick, retarded commutator $G = 0.1$ ($L = 16$, $t_k = 0$) & $2.3$--$3.5$ \\
+one kick, $L = 48$, levels $\langle R\rangle = 0.01$ to $0.06$ & $3.4$ to $1.4$ \\
+one kick, $L = 48$, damage levels $d = 0.02$ to $0.5$ & $3.7$ to $0.5$ \\
+one flip, Floquet ($h = 1$) & $1$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+The damage of a kick spreads 5--10 times below the thermalization velocity $v_B$ and $\approx 40$ times below the Lieb--Robinson bound, so neither speed limit is what sets the scar lifetime. The kinetic constraint~\eqref{eq:speed-constraint} explains why the scar background is slow. What sets the actual speeds, the levels of the fan between $0.5$ and $3.7$, is open: one and two flips are too slow, and a golden-rule production does not describe the data. A non-circular answer has to predict the late slope of $N(t)$ ($\approx 1$ flip per unit time at $h = 1$, Sec.~\ref{sec:kjma-velocity}) from local properties of $H$.

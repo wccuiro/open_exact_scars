@@ -11,12 +11,14 @@
 //!                                         [--stop 1e-3] [--seed 1] [--stop-te 0]
 //!                                         [--channel z|x|y|dep|decay|thermal] [--nbar 1]
 //!                                         [--obs-dt 0] [--op-ent-dt 0] [--noise depol] [--dm 1,1,1]
-//!                                         [--noise-window 0.5,1] [--sum-r 1] [--stop-r 1e-3[,10]]
+//!                                         [--noise-window 0.5,1] [--sum-r 1] [--stop-r 1e-3[,10]] [--triple 1]
 //!
 //! --noise-window t_on,t_off: the dissipator acts only for t_on ≤ t ≤ t_off (both multiples of the output step);
 //! before and after, the evolution is −i[H, ·] alone. The gamma column keeps the nominal γ. File suffix
 //! _win<t_on>_<t_off> (last). With --stop-te 1 the run stops at the first output time with the signal below 1/e.
 //! --sum-r 1: append the column sum_R = ⟨Σ_j R_{j,j+1}⟩ (singlet projectors on every bond; 0 on the tower).
+//! --triple 1: append the columns A3, B3 = averages over j of ⟨A_j⟩, ⟨B_j⟩, A_j + iB_j = (σˣ + iσʸ)^⊗3 on the sites
+//! (j, j+1, j+2) (liouville::TripleCoherence; every string of weight 3; ⟨A⟩² + ⟨B⟩² = 1 on the scar at γ = 0).
 //! --stop-r tol[,W] (implies --sum-r 1): a γ > 0 run stops once sum_R/L has varied by less than tol (max − min) over
 //! the last W time units (default STOP_WINDOW); this replaces the stop on the decay signal (--stop is then unused).
 //! --dm D_x,D_y,D_z: adds the Dzyaloshinskii–Moriya term D·Σ_j S_j × S_{j+1} (S = σ/2, periodic ring) to H; it
@@ -59,7 +61,7 @@ use rayon::prelude::*;
 
 use open_exact_scars::cli::Options;
 use open_exact_scars::entanglement::{entropies, operator_stats, operator_weights};
-use open_exact_scars::liouville::{Liouvillian, Magnetization, Propagator, SingletBonds};
+use open_exact_scars::liouville::{Liouvillian, Magnetization, Propagator, SingletBonds, TripleCoherence};
 use open_exact_scars::model::{seed_suffix, write_realization, Params};
 use open_exact_scars::noise::Channel;
 use open_exact_scars::trajectory::Rng;
@@ -79,7 +81,7 @@ enum State {
 fn main() {
     let args = Options::parse(&[
         "state", "L", "lmin", "lmax", "gammas", "dt", "t-max", "t-zero", "stop", "seed", "stop-te", "channel", "nbar",
-        "obs-dt", "op-ent-dt", "noise", "dm", "noise-window", "sum-r", "stop-r",
+        "obs-dt", "op-ent-dt", "noise", "dm", "noise-window", "sum-r", "stop-r", "triple",
     ]);
     let window = args.list("noise-window").map(|w| {
         assert!(w.len() == 2 && 0.0 <= w[0] && w[0] < w[1], "--noise-window t_on,t_off with 0 <= t_on < t_off");
@@ -103,6 +105,7 @@ fn main() {
         window,
         sum_r: args.usize("sum-r", 0) != 0 || stop_r.is_some(),
         stop_r,
+        triple: args.usize("triple", 0) != 0,
     };
     assert!(extra.op_ent_dt <= 0.0 || extra.obs_dt > 0.0, "--op-ent-dt needs --obs-dt");
     let state = match args.str("state") {
@@ -178,6 +181,8 @@ struct Extra {
     sum_r: bool,
     /// (tol, window): stop once sum_R/L has varied by less than tol over the last window time units
     stop_r: Option<(f64, f64)>,
+    /// columns A3, B3 (three-site transverse observables)
+    triple: bool,
 }
 
 /// Every `every` output steps (0: never).
@@ -208,8 +213,11 @@ fn run(
     let dt = if gamma > 0.0 { dt.min(DT_GAMMA / gamma) } else { dt };
     let steps = (t_max / dt).round() as usize;
     let mut csv = BufWriter::new(File::create(file).unwrap());
-    writeln!(csv, "L,gamma,t,mx,my,mz,sx,sy,sz{}", if extra.sum_r { ",sum_R" } else { "" }).unwrap();
+    let header_r = if extra.sum_r { ",sum_R" } else { "" };
+    let header_t = if extra.triple { ",A3,B3" } else { "" };
+    writeln!(csv, "L,gamma,t,mx,my,mz,sx,sy,sz{header_r}{header_t}").unwrap();
     let singlets = extra.sum_r.then(|| SingletBonds::new(liou, params.periodic));
+    let triples = extra.triple.then(|| TripleCoherence::new(liou, params.periodic));
     let (obs_every, ent_every) = (interval(extra.obs_dt, dt), interval(extra.op_ent_dt, dt));
     let mut obs = (obs_every > 0).then(|| {
         assert!(liou.is_full(), "--obs-dt needs the full Pauli basis (random c)");
@@ -250,7 +258,10 @@ fn run(
             site.clone().map(|m| m.iter().enumerate().map(|(j, &x)| if j % 2 == 0 { x } else { -x }).sum::<f64>() / l as f64);
         let sum_r = singlets.as_ref().map(|r| r.measure(&v));
         let sum_r_col = sum_r.map_or(String::new(), |r| format!(",{r:.12e}"));
-        writeln!(csv, "{l},{gamma},{t:.6},{mx:.12e},{my:.12e},{mz:.12e},{sx:.12e},{sy:.12e},{sz:.12e}{sum_r_col}").unwrap();
+        let triple = triples.as_ref().map(|q| q.measure(&v));
+        let triple_col = triple.map_or(String::new(), |[a, b]| format!(",{a:.12e},{b:.12e}"));
+        writeln!(csv, "{l},{gamma},{t:.6},{mx:.12e},{my:.12e},{mz:.12e},{sx:.12e},{sy:.12e},{sz:.12e}{sum_r_col}{triple_col}")
+            .unwrap();
         // flush often enough that a slow run (L = 12: minutes per step) can be followed in the file
         if step % 1000 == 0 || last_flush.elapsed().as_secs() >= 10 {
             csv.flush().unwrap();
@@ -285,6 +296,10 @@ fn run(
             let (s, c) = (params.h * t).sin_cos();
             for j in 0..l {
                 check = check.max((site[0][j] + c).abs()).max((site[1][j] + s).abs()).max(site[2][j].abs());
+            }
+            if let Some([a, b]) = triple {
+                let (s3, c3) = (3.0 * params.h * t).sin_cos();
+                check = check.max((a + c3).abs()).max((b + s3).abs());
             }
         }
         if gamma > 0.0 {

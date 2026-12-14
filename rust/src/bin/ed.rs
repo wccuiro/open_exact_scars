@@ -2,6 +2,10 @@
 //!
 //!     cargo run --release --bin ed -- [--gamma 0.01] [--L 6 | --lmin 4 --lmax 6] [--seed 1] [--open 0|1]
 //!                                     [--channel z|x|y|dep|xyz|decay|thermal] [--nbar 1] [--single-pair 0|1]
+//!                                     [--init minus-x|neel|neel-x[,...]]
+//!
+//! --init: the initial state(s) for c_k, o_k, pw and the checks; a comma list (e.g. minus-x,neel) writes one CSV per
+//! state from one diagonalization (file suffix _init<state>, none for minus-x; neel and neel-x need even L).
 //!
 //! --channel: the single-site noise (noise.rs; default σᶻ dephasing); the file name gets the channel suffix.
 //!
@@ -127,8 +131,11 @@ struct Mode {
 
 fn main() {
     let args = Options::parse(&["gamma", "L", "lmin", "lmax", "seed", "open", "channel", "nbar", "single-pair", "init"]);
-    let init = args.str("init").unwrap_or("minus-x").to_string();
-    assert!(["minus-x", "neel", "neel-x"].contains(&init.as_str()), "--init minus-x, neel or neel-x, got {init}");
+    let inits: Vec<String> = args.str("init").unwrap_or("minus-x").split(',').map(str::to_string).collect();
+    for (i, init) in inits.iter().enumerate() {
+        assert!(["minus-x", "neel", "neel-x"].contains(&init.as_str()), "--init minus-x, neel or neel-x, got {init}");
+        assert!(!inits[..i].contains(init), "--init lists {init} twice");
+    }
     let channel = Channel::parse(args.str("channel").unwrap_or("z"), args.f64("nbar", 1.0));
     let open_chain = args.usize("open", 0) == 1;
     let gamma = args.f64("gamma", 0.01);
@@ -142,6 +149,7 @@ fn main() {
     if single_pair {
         assert!(gamma.is_finite() && gamma > 0.0 && channel.feed() == 0.0,
             "single-pair preparation around I/d requires positive gamma and unital noise");
+        assert!(inits.len() == 1, "--single-pair takes one --init");
     }
     assert!(*sizes.end() <= 8, "dense ED needs 3 · 8 · 16^L bytes (matrix and both eigenvector sets)");
     use_ilp64();
@@ -168,25 +176,8 @@ fn main() {
             let noise = args.str("channel").unwrap_or("z");
             data.join("single_pair").join(format!("{noise}_seed{seed}_{boundary}")).join(format!("L{l}_g{gamma}"))
         });
-        // ρ₀ in the unnormalized Pauli coordinates r_P = Tr(ρ₀ P) (full basis: one string per orbit)
-        let r0_raw = match init.as_str() {
-            "minus-x" => liou.initial_state(),
-            _ => {
-                assert!(l % 2 == 0, "--init {init} needs even L");
-                let bloch: Vec<[f64; 3]> = (0..l)
-                    .map(|j| {
-                        let s = if j % 2 == 0 { 1.0 } else { -1.0 };
-                        if init == "neel" { [0.0, 0.0, s] } else { [s, 0.0, 0.0] }
-                    })
-                    .collect();
-                liou.product_state(&bloch)
-            }
-        };
-        let Some((open, failed)) = open_modes(&params, &liou, &phi, gamma, &r0_raw, &init, pair_dir.as_deref())
-        else {
-            continue;
-        };
-        failures.extend(failed.into_iter().map(|f| format!("L = {l}: {f}")));
+        // one diagonalization for every initial state
+        let eig = dgeev(liou.dense(gamma), liou.dim(), true);
         let closed = closed_modes(&params, &phi);
 
         // γ = 0 cross-check at small L: the dense 𝓛 at γ = 0 has the spectrum −i(E_m − E_n)
@@ -201,37 +192,62 @@ fn main() {
             println!("L = {l}: gamma = 0 cross-check, dense dgeev vs −i(E_m − E_n): largest |Δ Im λ| = {dev:.1e}, largest |Re λ| = {re:.1e}");
         }
 
-        // checks at γ > 0: steady states, −2γL ≤ Re λ ≤ 0, Σ λ = Tr 𝓛 = γ Σ_P diag(P) = γ L 4^(L−1) (d_x + d_y + d_z)
-        // (σᶻ dephasing: −γ L 4^L)
-        let max_re = open.iter().map(|m| m.re).fold(f64::MIN, f64::max);
-        let zero_tol = 1e-10_f64.min(1e-2 * gamma);
-        let n_zero = open.iter().filter(|m| m.re.hypot(m.im) < zero_tol).count();
-        let min_re = open.iter().map(|m| m.re).fold(f64::MAX, f64::min);
-        let trace: f64 = open.iter().map(|m| m.re).sum();
-        let expected = gamma * l as f64 * 4f64.powi(l as i32 - 1) * channel.site_diag().iter().sum::<f64>();
-        println!(
-            "L = {l}: gamma = {gamma}: max Re λ = {max_re:.1e}, {n_zero} eigenvalue(s) with |λ| < {zero_tol:.1e}, \
-             min Re λ / (2γL) = {:.4}, Σ Re λ / Tr 𝓛 = {:.12}",
-            min_re / (2.0 * gamma * l as f64),
-            trace / expected
-        );
-        let n_tower = open.iter().filter(|m| m.tower > 0.9).count();
-        println!("L = {l}: {n_tower} modes with tower weight > 0.9 (the tower has (L + 1)² = {} coherences)", (l + 1) * (l + 1));
+        for (i_init, init) in inits.iter().enumerate() {
+            // ρ₀ in the unnormalized Pauli coordinates r_P = Tr(ρ₀ P) (full basis: one string per orbit)
+            let r0_raw = match init.as_str() {
+                "minus-x" => liou.initial_state(),
+                _ => {
+                    assert!(l % 2 == 0, "--init {init} needs even L");
+                    let bloch: Vec<[f64; 3]> = (0..l)
+                        .map(|j| {
+                            let s = if j % 2 == 0 { 1.0 } else { -1.0 };
+                            if init == "neel" { [0.0, 0.0, s] } else { [s, 0.0, 0.0] }
+                        })
+                        .collect();
+                    liou.product_state(&bloch)
+                }
+            };
+            let Some((open, failed)) =
+                open_modes(&params, &liou, &phi, gamma, &eig, &r0_raw, init, pair_dir.as_deref())
+            else {
+                continue;
+            };
+            failures.extend(failed.into_iter().map(|f| format!("L = {l}, init {init}: {f}")));
 
-        let init_sfx = if init == "minus-x" { String::new() } else { format!("_init{init}") };
-        let name = format!("spectrum{}_L{l}{}{init_sfx}.csv", if open_chain { "_open" } else { "" }, channel.suffix());
-        let mut csv = BufWriter::new(File::create(data.join(name)).unwrap());
-        let pw_cols: String = (0..=l).map(|w| format!(",pw{w}")).collect();
-        writeln!(csv, "L,gamma,re,im,tower,mixed,bulk,energy_overlap,oc_re,oc_im,oc_abs,sum_r_min,cr_re,cr_im{pw_cols}").unwrap();
-        for (g, modes) in [(0.0, &closed), (gamma, &open)] {
-            for m in modes.iter() {
-                let pw: String = m.pw.iter().map(|x| format!(",{x:.12e}")).collect();
-                writeln!(
-                    csv,
-                    "{l},{g},{:.12e},{:.12e},{:.6e},{:.6e},{:.6e},{:.6e},{:.12e},{:.12e},{:.12e},{:.12e},{:.12e},{:.12e}{pw}",
-                    m.re, m.im, m.tower, m.mixed, m.bulk, m.energy, m.oc_re, m.oc_im, m.oc_abs, m.sum_r_min, m.cr_re, m.cr_im
-                )
-                .unwrap();
+            // checks at γ > 0 (the same for every initial state): steady states, −2γL ≤ Re λ ≤ 0,
+            // Σ λ = Tr 𝓛 = γ Σ_P diag(P) = γ L 4^(L−1) (d_x + d_y + d_z) (σᶻ dephasing: −γ L 4^L)
+            if i_init == 0 {
+                let max_re = open.iter().map(|m| m.re).fold(f64::MIN, f64::max);
+                let zero_tol = 1e-10_f64.min(1e-2 * gamma);
+                let n_zero = open.iter().filter(|m| m.re.hypot(m.im) < zero_tol).count();
+                let min_re = open.iter().map(|m| m.re).fold(f64::MAX, f64::min);
+                let trace: f64 = open.iter().map(|m| m.re).sum();
+                let expected = gamma * l as f64 * 4f64.powi(l as i32 - 1) * channel.site_diag().iter().sum::<f64>();
+                println!(
+                    "L = {l}: gamma = {gamma}: max Re λ = {max_re:.1e}, {n_zero} eigenvalue(s) with |λ| < {zero_tol:.1e}, \
+                     min Re λ / (2γL) = {:.4}, Σ Re λ / Tr 𝓛 = {:.12}",
+                    min_re / (2.0 * gamma * l as f64),
+                    trace / expected
+                );
+                let n_tower = open.iter().filter(|m| m.tower > 0.9).count();
+                println!("L = {l}: {n_tower} modes with tower weight > 0.9 (the tower has (L + 1)² = {} coherences)", (l + 1) * (l + 1));
+            }
+
+            let init_sfx = if init == "minus-x" { String::new() } else { format!("_init{init}") };
+            let name = format!("spectrum{}_L{l}{}{init_sfx}.csv", if open_chain { "_open" } else { "" }, channel.suffix());
+            let mut csv = BufWriter::new(File::create(data.join(name)).unwrap());
+            let pw_cols: String = (0..=l).map(|w| format!(",pw{w}")).collect();
+            writeln!(csv, "L,gamma,re,im,tower,mixed,bulk,energy_overlap,oc_re,oc_im,oc_abs,sum_r_min,cr_re,cr_im{pw_cols}").unwrap();
+            for (g, modes) in [(0.0, &closed), (gamma, &open)] {
+                for m in modes.iter() {
+                    let pw: String = m.pw.iter().map(|x| format!(",{x:.12e}")).collect();
+                    writeln!(
+                        csv,
+                        "{l},{g},{:.12e},{:.12e},{:.6e},{:.6e},{:.6e},{:.6e},{:.12e},{:.12e},{:.12e},{:.12e},{:.12e},{:.12e}{pw}",
+                        m.re, m.im, m.tower, m.mixed, m.bulk, m.energy, m.oc_re, m.oc_im, m.oc_abs, m.sum_r_min, m.cr_re, m.cr_im
+                    )
+                    .unwrap();
+                }
             }
         }
         println!("L = {l}: dimension {}, {:.1?}", liou.dim(), start.elapsed());
@@ -443,13 +459,14 @@ fn eigenvalue_clusters(wr: &[f64], wi: &[f64], tol: f64) -> Vec<Vec<usize>> {
 
 /// γ > 0: all eigenpairs of the dense real 𝓛.
 /// The modes at γ > 0 and the checks that failed (empty if all passed); None after a --single-pair run.
+#[allow(clippy::too_many_arguments)]
 fn open_modes(
-    params: &Params, liou: &Liouvillian, phi: &[Vec<f64>], gamma: f64, r0_raw: &[f64], init: &str,
+    params: &Params, liou: &Liouvillian, phi: &[Vec<f64>], gamma: f64, eig: &Eig, r0_raw: &[f64], init: &str,
     pair_dir: Option<&std::path::Path>,
 ) -> Option<(Vec<Mode>, Vec<String>)> {
     let dim = liou.dim();
     let reps = &liou.sector.reps;
-    let (wr, wi, vl, vr) = dgeev(liou.dense(gamma), dim, true);
+    let (wr, wi, vl, vr) = (&eig.0[..], &eig.1[..], &eig.2[..], &eig.3[..]);
     let mut h = vec![0.0; dim];
     for (p, coef) in hamiltonian_terms(params) {
         h[liou.sector.orbit(p)] = coef;
@@ -892,8 +909,11 @@ fn weights_and_singlet(
     ((a_norm / total).sqrt(), (mixed.max(0.0) / total).sqrt(), (bulk.max(0.0) / total).sqrt(), sum_r_min)
 }
 
+/// (Re λ, Im λ, left vectors, right vectors) of `dgeev` (LAPACK storage of complex pairs).
+type Eig = (Vec<f64>, Vec<f64>, Vec<f64>, Vec<f64>);
+
 /// All eigenvalues of a real column-major matrix, and the left and right eigenvectors if `vectors`.
-fn dgeev(mut a: Vec<f64>, n: usize, vectors: bool) -> (Vec<f64>, Vec<f64>, Vec<f64>, Vec<f64>) {
+fn dgeev(mut a: Vec<f64>, n: usize, vectors: bool) -> Eig {
     let (mut wr, mut wi) = (vec![0.0; n], vec![0.0; n]);
     let size = if vectors { n * n } else { 1 };
     let (mut vl, mut vr) = (vec![0.0; size], vec![0.0; size]);

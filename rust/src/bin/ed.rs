@@ -28,6 +28,12 @@
 //!   L, gamma, re, im, tower, mixed, bulk, energy_overlap, oc_re, oc_im, oc_abs
 //! (both γ = 0 and the chosen γ). oc = o_k c_k = ⟨⟨ρ₀|r_k⟩⟩⟨⟨l_k|ρ₀⟩⟩ for ρ₀ = |−⟩⟨−|^⊗L
 //! in the biorthonormal eigenbasis ⟨⟨l_j|r_k⟩⟩ = δ_jk (Eq. (S5) of arXiv:2610.22223). Checks are printed.
+//! Then pw0 … pwL: Pauli-weight histogram W_k(w) = Σ_{|P| = w} r_P² of the mode's part of ρ₀,
+//! X_k = c_k R_k (2 Re(c_k R_k) for a complex pair; both rows of the pair carry the same values), r_P = Tr(X_k P),
+//! |P| = number of non-identity sites. The steady-state row gives the histogram of ρ_ss (𝟙/2^L: W(0) = 1);
+//! every other mode is traceless (W(0) = 0), so the histogram of ρ_ss + X_k is the sum of the two rows.
+//! NaN at γ = 0. Check printed (channels without feed): Re λ = γ Σ_P d_P |v_P|² / Σ_P |v_P|² for every right
+//! eigenvector v (the Hamiltonian part is antisymmetric); xyz noise: d_P = −4|P|, so Re λ = −4γ ⟨|P|⟩.
 //! A failed check is reported after the CSV is written (exit status 1), so a long run keeps its data.
 //!
 //! Sizes: L ≤ 8. MKL is used through its ILP64 interface (64-bit integers, set at start and checked with a
@@ -115,6 +121,8 @@ struct Mode {
     sum_r_min: f64,
     cr_re: f64,
     cr_im: f64,
+    /// Pauli-weight histogram W_k(w), w = 0 … L, of X_k = c_k R_k (NaN at γ = 0)
+    pw: Vec<f64>,
 }
 
 fn main() {
@@ -213,12 +221,14 @@ fn main() {
         let init_sfx = if init == "minus-x" { String::new() } else { format!("_init{init}") };
         let name = format!("spectrum{}_L{l}{}{init_sfx}.csv", if open_chain { "_open" } else { "" }, channel.suffix());
         let mut csv = BufWriter::new(File::create(data.join(name)).unwrap());
-        writeln!(csv, "L,gamma,re,im,tower,mixed,bulk,energy_overlap,oc_re,oc_im,oc_abs,sum_r_min,cr_re,cr_im").unwrap();
+        let pw_cols: String = (0..=l).map(|w| format!(",pw{w}")).collect();
+        writeln!(csv, "L,gamma,re,im,tower,mixed,bulk,energy_overlap,oc_re,oc_im,oc_abs,sum_r_min,cr_re,cr_im{pw_cols}").unwrap();
         for (g, modes) in [(0.0, &closed), (gamma, &open)] {
             for m in modes.iter() {
+                let pw: String = m.pw.iter().map(|x| format!(",{x:.12e}")).collect();
                 writeln!(
                     csv,
-                    "{l},{g},{:.12e},{:.12e},{:.6e},{:.6e},{:.6e},{:.6e},{:.12e},{:.12e},{:.12e},{:.12e},{:.12e},{:.12e}",
+                    "{l},{g},{:.12e},{:.12e},{:.6e},{:.6e},{:.6e},{:.6e},{:.12e},{:.12e},{:.12e},{:.12e},{:.12e},{:.12e}{pw}",
                     m.re, m.im, m.tower, m.mixed, m.bulk, m.energy, m.oc_re, m.oc_im, m.oc_abs, m.sum_r_min, m.cr_re, m.cr_im
                 )
                 .unwrap();
@@ -316,6 +326,7 @@ fn closed_modes(params: &Params, phi: &[Vec<f64>]) -> Vec<Mode> {
                 sum_r_min: f64::NAN,
                 cr_re: f64::NAN,
                 cr_im: f64::NAN,
+                pw: vec![f64::NAN; l + 1],
             });
         }
     }
@@ -483,6 +494,7 @@ fn open_modes(
     let mut strongest_pair = None;
     let mut strongest_weight = 0.0;
     let mut cr = vec![(0.0, 0.0); dim];
+    let mut c_mode = vec![(0.0, 0.0); dim];
     let mut min_overlap = f64::INFINITY;
     for cluster in &clusters {
         let m = cluster.len();
@@ -513,6 +525,7 @@ fn open_modes(
         let c_vec = solve_complex(gram, c_hat, m);
         for (idx, &j) in cluster.iter().enumerate() {
             oc[j] = c_mul(o_vec[idx], c_vec[idx]);
+            c_mode[j] = c_vec[idx];
             let weight = oc[j].0.hypot(oc[j].1);
             if pair_dir.is_some() && wi[j] > 0.0 && wr[j] < 0.0 && weight > strongest_weight {
                 strongest_pair = Some((j, c_vec[idx]));
@@ -596,18 +609,36 @@ fn open_modes(
         failed.push(format!("spectral ⟨Σ R⟩(t) differs from exact evolution by {max_r_err:.2e}"));
     }
 
+    // Pauli weight and dissipator diagonal (per unit of γ) of every string; the Rayleigh check needs a diagonal dissipator
+    let weight: Vec<usize> = reps.iter().map(|p| (p.x | p.z).count_ones() as usize).collect();
+    let diss: Vec<f64> = reps.iter().map(|p| liou.channel.diag(p.x, p.z)).collect();
+    let diagonal = liou.channel.feed() == 0.0;
+
     let mkl_threads = unsafe { MKL_Get_Max_Threads() };
     unsafe { MKL_Set_Num_Threads(1) };
-    let modes: Vec<Mode> = (0..dim)
+    let modes_dev: Vec<(Mode, f64)> = (0..dim)
         .into_par_iter()
         .map(|j| {
             let (right, left) = (get_col(&vr, j), get_col(&vl, j));
+            // X_k = m Re(c_k v) in the orthonormal coordinates r̃ = 2^{−L/2} Tr(X P); r_P = 2^{L/2} r̃_P
+            let m = if wi[j] == 0.0 { 1.0 } else { 2.0 };
+            let c = c_mode[j];
+            let mut pw = vec![0.0; l + 1];
+            let (mut norm2, mut ray) = (0.0, 0.0);
+            for (i, &v) in right.iter().enumerate() {
+                let x = m * (c.0 * v.0 - c.1 * v.1);
+                pw[weight[i]] += scale * x * x;
+                let a2 = v.0 * v.0 + v.1 * v.1;
+                norm2 += a2;
+                ray += diss[i] * a2;
+            }
+            let dev = if diagonal { (wr[j] - gamma * ray / norm2).abs() / (1.0 + wr[j].hypot(wi[j])) } else { 0.0 };
             let is_zero = wr[j].hypot(wi[j]) < zero_tol;
             let (tower, mixed, bulk, sum_r_min) =
                 weights_and_singlet(&right, reps, phi, &bond_pauli_idx, n_bonds, wi[j] == 0.0, is_zero);
             let (re, im) = left.iter().zip(&h).fold((0.0, 0.0), |(a, b), (u, x)| (a + x * u.0, b + x * u.1));
             let u_norm = left.iter().map(|u| u.0 * u.0 + u.1 * u.1).sum::<f64>().sqrt();
-            Mode {
+            (Mode {
                 re: wr[j],
                 im: wi[j],
                 tower,
@@ -620,10 +651,19 @@ fn open_modes(
                 sum_r_min,
                 cr_re: cr[j].0,
                 cr_im: cr[j].1,
-            }
+                pw,
+            }, dev)
         })
         .collect();
     unsafe { MKL_Set_Num_Threads(mkl_threads) };
+    let max_dev = modes_dev.iter().map(|x| x.1).fold(0.0, f64::max);
+    let modes: Vec<Mode> = modes_dev.into_iter().map(|x| x.0).collect();
+    if diagonal {
+        println!("L = {l}: Pauli-weight check: max |Re λ − γ Σ_P d_P |v_P|²| / (1 + |λ|) = {max_dev:.2e}");
+        if max_dev >= 1e-8 {
+            failed.push(format!("Re λ differs from γ Σ_P d_P |v_P|² by {max_dev:.2e} (relative to 1 + |λ|)"));
+        }
+    }
     let sr_min = modes.iter().map(|m| m.sum_r_min).filter(|x| x.is_finite()).fold(f64::INFINITY, f64::min);
     let sr_max = modes.iter().map(|m| m.sum_r_min).filter(|x| x.is_finite()).fold(f64::NEG_INFINITY, f64::max);
     if sr_min.is_finite() {

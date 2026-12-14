@@ -38,6 +38,22 @@ PREFIX = {"min": "min_singlet", "max": "max_singlet", "gap": "gap"}[KIND] + (f"_
 REF_RATE = 4 if KIND == "gap" else 8     # Re λ/γ of the Pauli strings on 1 (gap) or 2 sites at large γ
 
 
+def pick_mode(spec, L, kind):
+    """The selected mode of one spectrum (the rows of its γ > 0) and its singlet expectation.
+
+    kind "min" / "max": among eigenvalues with Im λ >= 0 other than the steady state, the smallest / largest
+    L/4 + m Re c_k Tr(R_k Σ R) (m = 2 for a complex pair, 1 for a real mode); "gap": the largest Re λ.
+    """
+    d = spec[spec.im >= 0]
+    steady = (d.re == 0) & (d.im == 0)
+    if steady.sum() != 1:
+        raise ValueError("expected exactly one zero eigenvalue (the steady state)")
+    d = d[~steady]
+    singlet = L / 4 + np.where(d.im > 0, 2, 1) * d.cr_re
+    pick = {"max": singlet.idxmax, "min": singlet.idxmin, "gap": d.re.idxmax}[kind]()
+    return d.loc[pick], singlet[pick]
+
+
 def select_modes():
     rows = []
     for path in sorted(DATA.glob("spectrum_L*_chxyz_g*.csv")):
@@ -51,16 +67,8 @@ def select_modes():
         gammas = spec.gamma[spec.gamma > 0].unique()
         if len(gammas) != 1 or (spec.gamma == gammas[0]).sum() != 4**L:
             raise ValueError(f"{path.name}: expected one full spectrum at one gamma > 0")
-        d = spec[(spec.gamma == gammas[0]) & (spec.im >= 0)]
-        steady = (d.re == 0) & (d.im == 0)
-        if steady.sum() != 1:
-            raise ValueError(f"{path.name}: expected exactly one zero eigenvalue (the steady state)")
-        d = d[~steady]
-        singlet = L / 4 + np.where(d.im > 0, 2, 1) * d.cr_re
-        pick = {"max": singlet.idxmax, "min": singlet.idxmin, "gap": d.re.idxmax}[KIND]()
-        mode = d.loc[pick]
-        rows.append(dict(gamma=gammas[0], L=L, inv_L=1 / L, re=mode.re, im=mode.im,
-                         singlet_sum=singlet[pick]))
+        mode, singlet = pick_mode(spec[spec.gamma == gammas[0]], L, KIND)
+        rows.append(dict(gamma=gammas[0], L=L, inv_L=1 / L, re=mode.re, im=mode.im, singlet_sum=singlet))
     return pd.DataFrame(rows).sort_values(["gamma", "L"], ignore_index=True)
 
 

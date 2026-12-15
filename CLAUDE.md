@@ -1399,7 +1399,7 @@ LU per step), `--tol 1e-6` relative residual against the sparse 𝓛 (floor ≈ 
 convergence after `--max-cycles 20` = WARNING, not an error), `--out`, `--max-dim`, CSV rewritten after every (γ, init)
 and a rerun continues from it; new columns seconds, solves, residual. L = 6 exact against the ARPACK file: selected
 Re λ to 2e-11, singlet to 1.5e-9 at every γ (also where the largest residual of the k modes was 5e-5). Leonardo batch
-`data/bashes/finite_gamma/` (untracked; `make_finite_gamma_jobs.sh`, README.md; venv `$HOME/venv_scars` with numpy ≥ 2,
+`data/bashes/finite_gamma/` (untracked; `make_finite_gamma_jobs.sh`, README.md; venv `$HOME/venv_scars` from the system python3 3.6 (script runs on numpy 1.19),
 scipy, pandas; Hamiltonians from the `hamiltonian` binary into `data/finite_gamma/ham/`): fg_ref (L = 8 w ≤ 5 … 8,
 L = 9 w ≤ 5, calibration), fg_w4 (L = 10, 11 full grid, L = 12 – 14 at W4_GAMMAS = 10 5 2 1), fg_L10w5, fg_L11w5
 (n = 143 980, 199 GB), fg_L15w4, fg_L16w4 (n = 163 669, 252 GB). Estimate with assumed rates (LU 2, solves 1 TFLOP/s,

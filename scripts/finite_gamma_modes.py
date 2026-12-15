@@ -22,11 +22,11 @@ init, re, im, singlet, mean_w (from the eigenvector: Σ_Q |Q| |v_Q|² / Σ|v_Q|�
 eigenvector), rank (modes with larger Re λ among those found), n_found, sigma, seconds, solves (right + left solved columns), residual (largest relative residual of
 both eigensolves; above tol = not converged, a WARNING in the log), p0 … pL (Pauli-weight
 shape of the mode's part of ρ₀).
+Runs on Python ≥ 3.6 with numpy ≥ 1.17, scipy, pandas (Leonardo's system python3 3.6 with pip's numpy 1.19 is enough).
 """
 import argparse
 import time
 from itertools import combinations, product
-from math import comb
 from pathlib import Path
 
 import numpy as np
@@ -49,12 +49,26 @@ def pauli_masks(string):
     return x, z
 
 
+_BYTE_BITS = np.array([bin(i).count("1") for i in range(256)], dtype=np.int64)
+
+
 def popcount(a):
-    return np.bitwise_count(a).astype(np.int64)
+    """Number of set bits of each (non-negative) entry; byte table, so it runs on any numpy (no np.bitwise_count)."""
+    a = np.asarray(a, dtype=np.int64)
+    count = np.zeros(a.shape, dtype=np.int64)
+    while a.any():
+        count += _BYTE_BITS[a & 255]
+        a = a >> 8
+    return count
 
 
 def dimension(L, w_max):
-    return sum(comb(L, k) * 3**k for k in range(min(w_max, L) + 1))
+    """Σ_{k ≤ w_max} C(L, k) 3^k (no math.comb: Python 3.6 has none)."""
+    n, c = 0, 1
+    for k in range(min(w_max, L) + 1):
+        n += c * 3**k
+        c = c * (L - k) // (k + 1)
+    return n
 
 
 def basis_codes(L, w_max):
@@ -106,11 +120,16 @@ def build(L, w_max, ham_dir):
     return basis, qx, qz, weight, M
 
 
-def orth(W, drop=1e-10):
-    """Orthonormal basis of the columns of W (pivoted QR, nearly dependent columns dropped)."""
+def orth(W, drop=1e-10, scale=None):
+    """Orthonormal basis of the columns of W (pivoted QR); columns with |R_ii| ≤ drop · scale are dropped. scale: the
+    largest column norm before W was projected (after a projection that leaves only round-off, a threshold relative to
+    the largest |R_ii| would keep that round-off); default the largest |R_ii|."""
     Q, R, _ = la.qr(W, mode="economic", pivoting=True)
     d = abs(np.diag(R))
-    return Q[:, : int(np.sum(d > drop * d[0]))] if len(d) and d[0] > 0 else Q[:, :0]
+    if not len(d):
+        return Q[:, :0]
+    ref = d[0] if scale is None else scale
+    return Q[:, : int(np.sum(d > drop * ref))] if ref > 0 else Q[:, :0]
 
 
 def krylov_eigs(A, lu, s, k, trans, tol, max_cycles, blocks, seed):
@@ -136,11 +155,12 @@ def krylov_eigs(A, lu, s, k, trans, tol, max_cycles, blocks, seed):
             SQs.append(W)
             if j == blocks - 1:
                 break
+            scale = np.linalg.norm(W, axis=0).max()
             W = W.copy()
             for _ in range(2):
                 for Q in Qs:
                     W -= Q @ (Q.T @ W)
-            W = orth(W)
+            W = orth(W, scale=scale)
             if W.shape[1] == 0:
                 break
             Qs.append(W)
@@ -191,6 +211,9 @@ def solve(L, w_max, k, gammas, ham_dir, out, max_dim, tol, max_cycles, blocks):
                 print(f"  γ = {g}: {init}: in {out.name}, skipped", flush=True)
                 continue
             s = sigma[init] * g if sigma[init] is not None else -8.0 * g
+            # keep σ off an exact eigenvalue (L = 4: −8γ is one, and the continuation returns to it at every γ): there
+            # 𝓛 − σ is singular to round-off and the solves lose every other direction
+            s += 1e-6 * max(1.0, abs(s))
             t1 = time.time()
             A = (M + sp.diags(-4.0 * g * weight)).tocsr()
             dense = A.toarray(order="F")

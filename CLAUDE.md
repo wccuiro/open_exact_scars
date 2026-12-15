@@ -376,6 +376,185 @@ velocity is **not** explained; what is established is how the velocity enters th
   `plot_scripts/kjma_plateau.py` → `data/single_kick_mps/torch_f32/kjma_plateau.png` (core d ≈ 0.62 – 0.65 against
   4⟨R⟩ ≈ 0.42 – 0.46, |m_⊥,j| ≈ 0.4 but ⟨σ_j·σ_{j+1}⟩ ≈ 0.55: a domain that lost its direction, kept its alignment; R is
   SU(2) invariant). Three-site g_3 compares with the reference: expected b_3 ≳ b_p, to be decided by the scar_xyz scan.
+- Three-site observable after one kick (2026-12-10): `scripts/single_kick_mps_torch.py` writes A3, B3 per window
+  (j, j+1, j+2; NaN on the last two sites) as the last two profile columns, `floquet_open kick` the same (exact
+  reference); check L = 16 against the exact vector 6e-6 (complex128), 3e-4 (complex64), phases 0 and π/4.
+  Run: L = 48, phase 0, σᶻ kick on site 24, χ = 2048, complex64, RTX 3050, τ ≤ 6.5, 7107 s,
+  `data/single_kick_mps/torch_f32_triple/` (m_x, m_y, R bit-identical to `torch_f32/…chi2048`).
+  `single_kick_phase0_heatmap.py --obs triple --dir data/single_kick_mps/torch_f32_triple --fit-to 5.4`
+  (d_W = 1 + A_W cos 3τ + B_W sin 3τ, K_3 = 2 Σ_W d_W, K_3(0) = 12; one χ, so no convergence test of its own; window
+  from the m_⊥/singlet convergence, τ ≤ 5.3 – 5.5): K_3 = 11.96 + 4.74τ (τ = 1 – 5.4), b_3 = 4.73 with a = 12 fixed
+  (4.73 – 4.74 for windows from τ = 0, 1, 2), fit-free 2(Y/γ − 12t)/t² 4.89, 4.81, 4.80, 4.79 at τ = 3, 4, 5, 5.4;
+  b_p of the same run 3.87 – 3.91. So b_3 ≈ 4.75 > b_p ≈ 3.9 > b_R ≈ 2.0. Core (|r| ≤ 3) d_W 1.04 – 1.10 against
+  d_j 0.62 – 0.65 (τ = 3 – 5); the d_W = 0.02 level reaches the chain end at τ ≈ 5.3.
+  The user's observable is O = ⟨A⟩² + ⟨B⟩² (averages over the windows, then squared; windows centred, sites
+  j − 1, j, j + 1): `plot_scripts/single_kick_triple.py` → `single_kick_triple.csv/.png` in the same folder (46 windows,
+  O(0) = (40/46)² = 0.756; O = 0.665, 0.596, 0.516, 0.437, 0.376 at τ = 1 … 5). Same script, heat map of
+  ⟨A_j⟩² + ⟨B_j⟩² per window (`single_kick_triple_heatmap.png`, contour 0.98): kicked windows stay 1 at τ = 0 (the
+  flip reverses A + iB, modulus unchanged), core (|r| ≤ 2) 0.15 – 0.51 at τ = 1, 0.04 – 0.15 at 3, 0.01 – 0.05 at 5;
+  the 0.98 contour reaches the chain ends at τ ≈ 4.6 (left), 4.9 (right). Fit of the damaged region (same script,
+  heat map now with the edges r_± at u = 0.98, 0.9, 0.7, 0.5 and a half-width panel; `single_kick_triple_fronts.csv`,
+  `single_kick_triple_front_fits.csv`; lines over τ = 1 – 4.4): half-width speed 3.99, 2.92, 2.18, 1.78 sites per unit
+  τ (left / right 4.27 / 3.71, 3.19 / 2.65, 2.20 / 2.17, 1.68 / 1.89), max residual 0.94, 0.83, 0.30, 0.33 sites: a fan,
+  speed set by the level (as for d_j and ⟨R⟩); u = 0.7, 0.5 straight, the outer edges not (u = 0.98 half width
+  +2.6 per unit τ at τ = 1 – 2, ≈ 4 – 4.7 after). Σ_i (⟨A_i⟩² + ⟨B_i⟩²) = 46 at τ = 0 (every window modulus 1);
+  `single_kick_triple_minuslog.png`: −ln O_loc, O_loc = (1/46) Σ_i (⟨A_i⟩² + ⟨B_i⟩²) (column O_loc of
+  `single_kick_triple.csv`) = 0, 0.110, 0.175, 0.288, 0.386, 0.527, 0.674, 0.783 at τ = 0, 0.5, 1 … 6; line over
+  τ = 1 – 4.4 (drawn in the figure): 0.042 + 0.119τ (slope ± 0.002, max residual 0.026; × 46 windows = 5.5); not
+  straight: slope 0.108 over τ = 1 – 3, 0.149 over 3 – 4.4 (× 46: 4.95, 6.86). Kernel a + bτ from O (what the user
+  wants; same script, `kernel()` → `single_kick_triple_kernel.png/.csv`): the kick embedded in N = 10⁶ windows,
+  K_3 = −N ln O (= 2 Σ_W d_W), K_3(0) = 12.000; a = 12 fixed: b = 4.74 (τ = 1 – 5.3; 4.73 over 1 – 4.4), free
+  11.91 + 4.76τ; fit-free 2(∫K − 12t)/t² 4.89, 4.81, 4.80 at τ = 3, 4, 5. Quench form −ln O/γ = 24t + b t².
+  Same N-construction for m_⊥ (K = −N ln(⟨σˣ⟩² + ⟨σʸ⟩²), a = 4: b = 3.89 (τ 1 – 5.3), 4.06 (1 – 4.4)) and ⟨R⟩
+  (K = −2N ln(1 − 4n_s), a = 8: b = 2.02, 1.97). Front speed from b (`plot_scripts/single_kick_fan_speeds.py` →
+  `single_kick_fan_speeds.png/.csv` in torch_f32_triple; fields d_j, 4⟨R⟩, d_W; τ = 1 – 4.4; plateau h = core |r| ≤ 3,
+  τ = 3 – 5): v = b/4h = 1.58 (m_⊥, h 0.64), 1.13 (⟨R⟩, h 0.44), 1.10 (A,B, h 1.08) sites/τ; the line of that speed
+  follows the level u = 0.39 h, 0.73 h, 0.51 h of each fan; outer edge (u = 0.02 h) 3.7, 4.1, 3.6 for all three.
+  Layer cake: b = 4∫v_u du over all levels equals the free-intercept slope of K (3.70, 2.21, 4.77); for ⟨R⟩ the levels
+  above the late plateau (the hot core of τ ≲ 2.5) shrink and give −0.80 of it, the growing fan +2.91.
+  Width without a threshold (`plot_scripts/single_kick_gaussian_width.py` → `single_kick_gaussian_width.png/.csv` in
+  torch_f32_triple): Gaussian fit A exp(−(r − r0)²/2σ²) and second moment of d_j, 4⟨R⟩, d_W at every τ; residual
+  1 – 7 % of the peak. Over τ = 1 – 4.4: dσ/dτ = 1.17 / 1.26 (m_⊥, fit / moment), 1.51 / 1.51 (⟨R⟩), 1.09 / 1.23
+  (A,B) sites per unit τ; d ln σ/d ln τ = 0.71 / 0.76, 0.76 / 0.81, 0.67 / 0.71 (between diffusive 1/2 and ballistic
+  1; not a clean power law: σ ≈ σ_0 + v τ with an offset ≈ 0.9 – 1.2); peak A falls 0.86 → 0.66, 0.84 → 0.45,
+  1.46 → 1.07. b = 2√(2π) d(Aσ)/dτ = 3.61, 2.17, 4.56 against 3.71, 2.21, 4.77 from the sum.
+  Shape check (same script → `single_kick_gaussian_profiles.png`: ⟨R⟩ and A,B profiles with fits, rms residual / peak
+  against τ, residual at τ = 4 against (r − r0)/σ): rms residual over τ = 1 – 4.4 is 1 – 5 % (m_⊥), 3 – 6 % (⟨R⟩),
+  4 – 7 % (A,B). Part of it is a site-to-site zigzag in the core (removed by a [1, 2, 1]/4 smoothing: rms 0.7 – 1.9 %,
+  2.4 – 5.2 %, 1.4 – 5.4 %); the smooth rest is a real shape error: A,B heavier shoulders (excess kurtosis +0.1 … +0.3,
+  mass beyond 2σ 1.10 against 0.66 of the fit at τ = 4), ⟨R⟩ flatter top (kurtosis −0.3 … −0.1), m_⊥ 0 … +0.24 (≈ 0
+  at τ ≤ 3, heavier tails at τ = 4 – 4.4: mass beyond 2σ 0.51 against 0.42). The width
+  speed and exponent change by ≤ 0.02 and ≤ 0.03 with the smoothing. The user rejects the Gaussian (and the "between
+  diffusive and ballistic" reading of the σ exponent; ballistic is supported by the Γ-vs-γ agreement) and rejects
+  thresholds/levels **and any plateau height h** (core h, flat-top h_mean, b = 4hv) as ad hoc (2026-12-10): b is a
+  mass growth rate, not split into speed × height. h-free, threshold-free speeds (same script, column mean_abs_r):
+  mean distance ⟨|r|⟩ = Σ|r|d/Σd, d⟨|r|⟩/dτ over τ = 1 – 4.4 = 0.98 (m_⊥), 1.20 (⟨R⟩), 0.94 (A,B) (from τ = 2, 3:
+  0.99, 0.98; 1.24, 1.18; 1.00, 1.07; linear in τ); rms width (moment) 1.26, 1.51, 1.23. m_⊥ and A,B agree; ⟨R⟩
+  ≈ 20 % faster in both moments, and its damage at the kicked bond falls 0.77, 0.56, 0.47, 0.45, 0.44 at τ = 1 … 4.4
+  (m_⊥ 0.64 – 0.75, A,B 1.07 – 1.36, no fall): the ⟨R⟩ profile empties at the centre while it spreads.
+  Kernel at speed 1 (user, 2026-12-10: the speeds look like they go to 1 and longer runs are not an option, so assume
+  d⟨|r|⟩/dτ = 1 for all three): `plot_scripts/single_kick_kernel_speed1.py` → `single_kick_kernel_speed1.png/.csv`
+  (time rescaled τ' = v_mean τ, b = b_measured / v_mean; free-intercept b = dK/d⟨|r|⟩; a = 4, 8, 12 unchanged).
+  τ = 1 – 4.4 (1 – 5.3): a fixed b = 4.13 (3.85) m_⊥, 1.64 (1.69) ⟨R⟩, 5.05 (4.89) A,B; free 3.78 (3.40), 1.84 (1.87),
+  5.09 (4.92). Measured (a fixed) 4.05 (3.89), 1.97 (2.02), 4.73 (4.74). m_⊥, A,B change ≤ 7 %, ⟨R⟩ −17 %; the b
+  stay different, so with one speed the differences are in the damage per site, not in the spreading.
+  **Caveat (user, 2026-12-10):** this rescaling is itself a split b = (dK/d⟨|r|⟩) × (d⟨|r|⟩/dτ), speed × amount, the
+  same kind as b = 4hv that the user rejected; it was not said so when presented. Without a split the speed does not
+  fix b: the only split-free kernels are the measured ones (a fixed: 4 + 4.05τ, 8 + 1.97τ, 12 + 4.73τ).
+  Rate from the one-kick kernel (2026-12-11, user's choices: window τ = 0 – 5.3, a fixed; quench = KJMA sweep L = 24
+  plus the Floquet Γ_∞ for m_⊥; one figure per signal): `plot_scripts/kjma_rate_from_kick.py` →
+  `data/kjma_sweep/kjma_rate_from_kick_{mperp,singlet}.png` and `kjma_rate_from_kick.csv`; panels (a) Γ_e against γ
+  with Γ_e = [aγ + √(a²γ² + 2bγ)]/2 (no free parameter) and aγ (only dissipation), (b) heat map of d (MPS χ = 2048,
+  torch_f32), (c) K = 2Σd with a + bτ. The singlet Γ_e uses `kjma_exponents.envelope_rate` (split out of `gamma_e`,
+  stored rates reproduced to 1e-16) on 1 − 4n_s of `singlet_avrami.csv`. K = 4 + 3.91τ, 8 + 2.02τ. Data / KJMA:
+  m_⊥ quench 1.06, 1.12, 1.03, 0.96 (γ = 0.01, 0.025, 0.05, 0.1); Floquet Γ_∞ 1.26, 1.21, 1.05, 0.95, 0.90, 0.91,
+  0.93, 0.96, 0.98, 0.99 (γ = 0.01 … 10); singlet quench 1.07, 1.04, 0.97, 0.97. Derivation of the formula as the user
+  wants it (trajectories, d = 1 − projection on the scar direction, one kick in N windows to first order in 1/N, (M)
+  = domains grow through each other without interacting, Poisson slices; a = 4w also from 𝓓†(P) = −4wγP): this
+  conversation, not yet in the notes.
+
+## Short-time series of the singlet weight after one kick (Wolfram, 2026-12-14)
+
+User's task (instructions restated in ASD-STE100 and confirmed): S_α(t) = Σ_i ⟨ψ₀|L U†R_{i,i+1}U L|ψ₀⟩, one kick
+L = σ^α_k (γ = 1; **no sum or average over k**, user 2026-12-14: that reads as many kicks), U = e^{−iHt},
+ψ₀ = |−⟩^⊗L, expanded in nested commutators to n = 5, kicks x, y, z, symbolic h, a, b, c^{(j)}_{αα} per bond,
+derivative at general t, then t → 0 after the expectation value. The code always used one kick at site 0 (the first
+write-up said (1/L)Σ_k; numbers unchanged). With random c the one-kick s_n depends on the c of bonds j = −n … n − 1
+around the kick, so on k: L = 20 seed-1 realization, h = a = b = 1, over the 20 kick sites s_2 = 2.48 … 3.08,
+s_3 = −2.74 … +1.16, s_4 = −10.5 … −5.7, s_5 = −13.7 … +11.7 (s_0 = 1, s_1 = 0 at every k); k-independent only for
+uniform c. "mean" = disorder mean of the one-kick s_n (E[c^p] = ((3/2)^{p+1} − (1/2)^{p+1})/(p+1)).
+Relation to the KJMA singlet kernel of the PyTorch runs (user, 2026-12-14: "s_0 should be 8"): K_R(τ) = 2 Σ_j 4⟨R_j⟩ =
+4 Σ_{α=x,y,z} S_α = 8 S_z (4 from the signal 1 − 4n_s, 2 from the σʸ, σᶻ kicks, σˣ a phase), so k_n = 8 s_n: K_R(0) = 8,
+k_1 = 0, k_2 = 20 (uniform c), 64/3 (mean). Torch L = 48, χ = 2048, phase 0 (`torch_f32_triple/profile…`), K = 8 Σ R:
+8.0000, 8.2026, 8.7612, 9.4487 at τ = 0, 0.1, 0.2, 0.3 against 8 × series (mean) 8, 8.1975, 8.6827, 9.2049 (uniform
+8.1852, 8.6457, 9.1665); the rest is the one realization at site 24 (s_2 = 2.48 … 3.08, s_3 = −2.7 … +1.2 over sites at
+L = 20) and the Trotter step dt = 0.1; past τ ≈ 0.3 the series to n = 5 is not accurate.
+- Code `wolfram/` (wolframscript 1.14): `singlet_kick.wl` (numbers: interaction picture with respect to the field,
+  ΣR commutes with Sᶻ_tot, so e^{iHt}ΣR e^{−iHt} = V†ΣR V; v_b exact on the infinite chain, sparse in the x basis,
+  differs from |−⟩ only on sites −2b … 2b; meet in the middle), `singlet_kick_series.wls [nmax] [symbolic|hab1|uniform]`
+  → `data/wolfram/singlet_kick_series_<mode>.m` (raw = kick at site 0, c labels relative to it; mean),
+  `singlet_kick_operator.wls [nOp]` (ad_H^n(R_{0,1}) as Pauli strings, symbolic; number from the strings for one
+  kick at site 0: s_n = (iⁿ/n!)(−2) Σ_{Q ∈ {1,X}} (−1)^{#X} Σ_{X sites s} q_Q[c^{(j)} → c^{(j−s)}], uniform c
+  (−2) Σ q_Q (−1)^{#X} #X; 4, 168, 8181, 279 186 strings at n = 0 … 3, n = 3 in ≈ 205 s, the one-kick s_0 … s_3
+  equal to the state route for symbolic c; n ≥ 4 not run, ≈ 10⁷ strings),
+  `singlet_kick_checks.wls [Lmax]` (brute-force ring, z basis, matrix-free: L = 16 n ≤ 3 to 1e-14, L = 20 n ≤ 4 to
+  4e-13, random h, a, b, c; meet-in-the-middle depth does not change s_n; kick x gives 0, y = z). Full symbolic run
+  to n = 5: 4 s on the laptop. Against the exact Rust one-kick run (`data/dm_kick_L20_t5/kick_bond_L20_site10_z.csv`,
+  raw s_n with the c of that realization from `data/hamiltonian_L20.csv`, made by `hamiltonian --L 20` in WSL): the
+  series to n = 5 is within 2e-13, 2e-10, 5e-7, 6e-5, 7e-4, 3e-3 at t = 0.01, 0.05, 0.1, 0.2, 0.3, 0.5.
+- Closed form (checked string by string against ad_H(R)), R = R_{0,1}, V_α = (σ_0 × σ_1)^α,
+  T_{pqr} = σ_p·(σ_q × σ_r): [H, R] = (i/2) R_{−2,−1} Σ_α (a_α + c^{(−2)}_α σ^α_{−3}) V_α − (i/2) R_{−1,0} Σ_α (a_α +
+  c^{(−1)}_α σ^α_{−2}) V_α − (i/8) T_{−1,0,1} D_{−1} + (i/2) R_{12} Σ_α (b_α + c^{(1)}_α σ^α_3) V_α + (i/8) T_{0,1,2} D_1
+  − (i/2) R_{23} Σ_α (b_α + c^{(2)}_α σ^α_4) V_α (from [σ^α_0, R] = (i/2)V_α = −[σ^α_1, R], [R_{01}, R_{12}] =
+  −(i/8)T_{012}; the field and the bond-0 term commute with R).
+- Results (mean): s_0 = 1, s_1 = 0, s_2 = [2 + 3(a_y² + a_z² + b_y² + b_z²) + 9(a_y b_y + a_z b_z)]/12 (the 2 is the
+  c anisotropy (1/2)Σ_{j=−1,0}(c_yy − c_zz)², mean 1/6; uniform c: 5/2 at a = b = 1), s_3 = −(h/8)(2a_x a_y + 3a_y b_x +
+  3a_x b_y + 2b_x b_y) − (5/8)(a_x − b_x)(a_z b_y − a_y b_z); s_4, s_5 84 and 114 terms (no c left after the mean;
+  degree 2, 3 in h). Current coefficients: S = 1 + (8/3)t² − (5/4)t³ − (129659/17280)t⁴ + (271/128)t⁵ + O(t⁶);
+  a = b = 1, h free: s_3 = −5h/4, s_4 = −128939/17280 + 11h/144 − 17h²/144, s_5 = 223h/128 + h²/16 + 5h³/16.
+  Kick x: every s_n = 0 (σˣ|−⟩ = −|−⟩). Kick y = kick z (σʸ|−⟩ = i|+⟩, σᶻ|−⟩ = |+⟩).
+- Why s_1 = 0 (and dS/dt → 0): [H, R] has no string of 1 and X only. Symmetries in the x basis, checked on the raw
+  s_n to n = 5: K (complex conjugation in the x basis) gives s_n(−a_y, −b_y) = (−1)ⁿ s_n; P = Π_j σˣ_j gives s_n
+  invariant under (a_y, a_z, b_y, b_z, h) → −. A degree-1 term cannot be odd under the first and even under the second.
+  The symmetry argument needs c without yz, zy entries, but the direct calculation (2026-12-14) holds for every H of
+  the class: s_1 = −2 Im⟨φ|HÔ|φ⟩, φ = σᶻ_0|ψ₀⟩; Ô|φ⟩ = φ − (φ_{−1} + φ_1)/2 (φ_s: the |+⟩ on site s) lies in the
+  one-|+⟩ sector, where only R_{j,j+1}(a_x σˣ_{j+2} + b_x σˣ_{j−1} + c_xx σˣσˣ) act (σʸ, σᶻ flip a spin; the c_{yy,zz,yz,zy}
+  double flips give three |+⟩), all real in the x basis: ⟨φ|HÔ|φ⟩ = −(3/2)(a_x + b_x) + (3/4)(c^{(−1)}_xx + c^{(0)}_xx).
+  Checked: L = 8 ring, random h, a, b, full random 3×3 c per bond: s_1 = 1e-16, formula to 2e-15.
+  The field drops out of s_1 identically: [Sᶻ_tot, Ô] = 0 (R is SU(2) invariant), so [H, Ô] = [H_I, Ô] for any state;
+  same L = 8 check at h = 0, 1, 3.7, −10: ⟨φ|HÔ|φ⟩ unchanged to 1e-15, ⟨φ|Sᶻ_tot Ô|φ⟩ = 1e-17. h enters S(t) only
+  through H_I(t) = e^{ihtSᶻ} H_I e^{−ihtSᶻ}, first at s_3 (s_2 has no h).
+- Plot against 8 + 2τ: `plot_scripts/plot_singlet_kick_series.py` → `data/wolfram/singlet_kick_series.png` (reads
+  `singlet_kick_series_symbolic.csv`, written by `singlet_kick_series.wls` since 2026-12-14: s_n at h = a = b = 1, mean
+  and uniform c). Series and 8 + 2τ cross at τ = 0.10; the MPS K_R has a hump ≈ 10.3 at τ ≈ 0.5, is back on 8 + 2τ by
+  τ ≈ 1, follows it from τ ≈ 2.5; b ≈ 2 is a long-time property (dK_R/dτ(0) = 0). ∫₀ᵗK_R − (8t + t²) = +0.30,
+  +0.63, +0.44, 0.00, −0.03, +0.02, +0.35 at t = 0.5, 1, 1.5, 2, 3, 4, 5.3 (≤ 7 % of ∫K, hump and dip cancel by t ≈ 2).
+  Free-intercept line: depends on the window start (t0 = 0 … 4 to 5.3: intercept 8.03 … 5.72, slope 2.02 … 2.55;
+  the user rejected a by-eye window, 2026-12-14); window-free: full range 0 – 5.3 8.03 + 2.02τ, ∫K = at + bt²/2 over
+  all t ≤ 5.3 a = 8.11, b = 1.96; a = 8 exact, b(t) = 2(∫₀ᵗK − 8t)/t² = 2.00, 1.99, 2.00, 2.01, 2.03 at t = 2, 3, 4, 5,
+  5.3. Late windows drift because K_R is above 8 + 2τ by 0.43, 0.72 at τ = 5.0, 5.3 (edge of the χ-converged range).
+  User (2026-12-14): sure of a = 8, not of b = 2. The series cannot fix b (Taylor coefficients = high-frequency moments,
+  b = ω → 0 weight). Two-point slopes of K_R: (K(5.3) − K(4))/1.3 = 2.55, (K(5.3) − K(3))/2.3 = 2.31. Quench inversion
+  (KJMA: ∫₀^{t_e}K = 1/γ, so b_eff = 2(1/γ − 8t_e)/t_e², the same estimator at t = t_e; `singlet_avrami.csv`,
+  `kjma_exponents.envelope_rate`): γ = 0.01 t_e ≈ 6.3, b_eff = 1.27, 1.88, 2.14, 2.49 ± 0.21 (L = 12 … 24, still
+  rising); γ = 0.025 t_e = 3.3, 2.38 ± 0.31 (L = 16 – 24 equal); γ = 0.05 t_e = 2.0, 1.66 – 1.84 ± 0.3; γ = 0.1 t_e = 1.1,
+  1.3 – 1.65 ± 0.6. The γ = 0.01 value includes fronts of several kicks meeting (quench faster than independent kicks
+  at L = 24), so it is not a clean single-kick slope. Open: whether the asymptotic b is 2 or ≈ 2.4 – 2.5.
+- Higher orders (uniform c, h = a = b = 1): `scripts/singlet_kick_series_numeric.py [NMAX]` (numpy, same method,
+  window 2^{2n+3}; n = 10: 1 GB, 600 s) → `data/wolfram/singlet_kick_series_numeric.csv`; exact rationals from
+  `singlet_kick_series.wls 10 uniform` (sparse, 34 s for n = 10; ≈ ×10 per order), agree to 1e-12. s_6 … s_10 =
+  14881/2304, −8509/23040, 726269/215040, −748099/483840, −13059516299/464486400 (≈ 6.459, −0.369, 3.377, −1.546,
+  −28.12). |s_n|^{1/n} = 1.1 – 1.6 up to n = 10 (no decay; n!|s_n| ×30 per two orders to n = 8, ×750 from 8 to 10):
+  effective radius ≈ 0.7; partial sums N, N − 2 agree to 1 % up to τ = 0.17, 0.31, 0.51, 0.46 (N = 4, 6, 8, 10).
+  User asked how many terms reach τ = 5: none in reach (Araki: entire in 1D, but the coefficients show no decay yet;
+  the n ≤ 8 trend alone would need ≈ 70 – 80 terms with terms up to ≈ 1e10 cancelling).
+- Kick on different sites (user, 2026-12-14: "the analytic, kick in different parts, L as big as possible"):
+  `singlet_kick_series.wls 9 hab1` (h = a = b = 1, every c^{(j)} a symbol; n = 6 7 s, n = 7 80 s, raw 37 596 and
+  57 465 monomials; log `data/wolfram/series_hab1_n9.log`), exact disorder means s_6 = 3798992339/348364800 ≈ 10.905,
+  s_7 = −661117/2073600 ≈ −0.319 (uniform c: 6.459, −0.369). `wolfram/singlet_kick_raw_export.wls` → 
+  `singlet_kick_raw_hab1.csv` (monomials in the c of bonds j relative to the kick), `singlet_kick_mean_hab1.csv`;
+  `plot_scripts/singlet_kick_sites.py` → `singlet_kick_sites.csv/_mean.csv/.png` evaluates s_n for a kick on every
+  site of the Rust realization (Rng replayed in Python, equal to `hamiltonian_L20/24.csv` to 2e-16; L = 24 file copied
+  from WSL; `hamiltonian` refuses L > 32). Site spread (sd over k): s_2 0.16, s_3 1.1, s_4 1.2, s_5 7.1, s_6 5.3,
+  s_7 23 (means 2.67, −1.25, −7.50, 2.12, 10.9, −0.32); s_0 = 1, s_1 = 0 at every site. Average over the k of a ring of
+  L sites → exact mean as ≈ L^{-1/2} (L = 10⁵: s_2, s_4 within 2e-4, 5e-4 relative; s_5 3 %, s_7 noisy): the
+  disorder mean is the L = ∞ site average. MPS site (L = 48 open chain, k = 24): s = 1, 0, 2.761, 0.0065, −8.767,
+  −3.929, 17.01, 8.50; series 8.214, 8.771, 9.459 at τ = 0.1, 0.2, 0.3 against MPS 8.203, 8.761, 9.449 (the
+  disorder-mean series 8.198, 8.688, 9.268: the earlier short-time gap was the kick site). L = 24 ring: per-site
+  series against the circuit per site rms 0.02, 0.06, 0.10 at τ = 0.1 – 0.3 (circuit mean above the series mean by
+  0.01 – 0.06: Trotter dt = 0.1). Disorder-mean partial sums N, N − 2 agree to 1 % up to τ = 0.16, 0.20, 0.29, 0.32
+  (N = 4 … 7): averaging over the kick site does not extend the reach; dK/dτ(0) = 0 at every site.
+- Kick phase (same day, from the KJMA calibration, every site of the L = 24 ring, 8 phases): the site-averaged
+  axis-summed singlet kernel depends strongly on the phase at which the kick hits the precessing state, K(τ = 4) =
+  16.2 (φ = 0), 16.3, 19.1, 20.1, 19.8, 21.8, 23.4, 20.5 (φ = π/4 … 7π/4); phase 0 is the smallest (K(0) = 8 at every
+  phase). Phase-0 site mean ≈ the MPS site for τ ≥ 2 (11.60, 14.08, 16.23 against 11.56, 14.01, 16.01 at τ = 2, 3, 4;
+  L = 20 and 24 means agree to ≈ 0.1 up to τ ≈ 4.5), smaller hump (9.40 against 10.13 at τ = 1); site sd of K ≈ 0.3 –
+  0.5; phase-0 b(t) of the site mean 1.70, 1.87, 1.95 at t = 2, 3, 4 (L = 24). Quench L = 24 (same ring) against
+  independent kicks with their birth phases (phase = h t′, linear interpolation between the 8 phases): t_e 6.31 ± 0.18,
+  3.34 ± 0.11, 2.06 ± 0.05, 1.13 ± 0.04 (γ = 0.01, 0.025, 0.05, 0.1) against 5.99, 3.17, 1.98, 1.11 (birth phases) and
+  6.76, 3.56, 2.08, 1.09 (phase-0 kernel only); −ln S measured / birth-phase prediction 0.93 – 0.97 up to t ≈ t_e
+  (independent kicks over-count overlaps). So the γ = 0.01 b_eff ≈ 2.5 comes from kicks born at other phases, not from
+  kick interactions; the phase-0 kernel describes the quench only while t_e ≪ 2π/h. Scratch analysis, no script.
 
 ## Audit of 2026-11-15: fixes and open points
 
@@ -546,6 +725,10 @@ julia/forward_backward.jl  meet in the middle: ρ forward with G, observables ba
 latex/notes.tex          title, abstract, one \notesinput per chapter; latex/preamble.tex (packages, macros, the
                          \notesinput mechanism); latex/sections/*.tex (one file per chapter); latex/parts/<case>.tex and
                          latex/build_parts.sh (parts of the notes per code path, output latex/parts/pdf/, not tracked)
+wolfram/                 short-time series of the singlet weight after one kick (wolframscript; see "Short-time series
+                         of the singlet weight after one kick"): singlet_kick.wl, singlet_kick_series.wls,
+                         singlet_kick_operator.wls, singlet_kick_checks.wls, singlet_kick_raw_export.wls
+                         (+ plot_scripts/singlet_kick_sites.py); output data/wolfram/
 .archify/dataflow-code-paths-20261031-220557/  Archify diagrams of the code paths (<case>.html from <case>.json,
                          finalize receipts in review-*/), overview index.html linking the part PDFs
 plot_scripts/            notes_layout.py (MAX_PANELS = 4, GAMMA_MIN = 0.01, page helpers for the notes figures),
@@ -1153,10 +1336,74 @@ xyz, `--init neel` → `data/spectrum_L6_chxyz_g0.1_initneel.csv` (sum rule 4e-1
 (10). `plot_gap_linear.py [prefix:c …]` (default gap:4 min_singlet:8) → `<prefixes>_linear.png`; run
 `min_singlet:8 max_singlet_initneel:8` → `min_singlet_max_singlet_initneel_linear.png`: excess over 8γ peaks at
 0.25 (scar min, L = 6, γ = 0.5) and 2.03 (Néel max, L = 6, γ = 1 – 2), both ∝ 1/γ at large γ. Leonardo generator
-`data/bashes/ed_dense/make_ed_jobs.sh` (untracked): `--channel xyz`, one γ per node, L = 7 (2 h, 64G) and L = 8 (24 h,
-480G) on the lspec γ grid, output `$REPO/data/ed_dense/spectrum_L<L>_chxyz_g<γ>.csv`; needs `MKL_LIB_DIR` (and the MKL
-module loaded) at build and generation, runs an L = 4 test of the binary first; `L7_S=<s>` prints the L = 8 projection
-(64 × L7_S; laptop L7_S = 1320 gives 23.5 h, so calibrate with L = 7 on a node first). Not run yet.
+`data/bashes/ed_dense/make_ed_jobs.sh` (untracked; procedure in `README.md` there): `CHANNEL` required, `xyz` (lspec γ
+grid, output `$REPO/data/ed_dense/spectrum_L<L>_chxyz_g<γ>.csv`) or `z` (2026-12-10: σᶻ at γ = 0.01, the CLIK
+reference, output `spectrum_L<L>_g<γ>.csv`); one γ per node, L = 7 (2 h, 64G) and L = 8 (24 h, 480G), files
+`ed_<CHANNEL>_L<L>_g<γ>.sh`, `submit_ed_<CHANNEL>_L<L>.sh`; needs `MKL_LIB_DIR` (and the MKL module loaded) at build and
+generation, runs an L = 4 test of the binary first; `L7_S=<s>` prints the L = 8 projection (64 × L7_S; laptop L7_S = 1320
+gives 23.5 h, so calibrate with L = 7 on a node first). L = 8 is the largest size on one node (L = 9: 550 GB for the matrix
+alone). Needs the ILP64 `ed` of commit eb6e377 on the cluster (`git push` first). Not run yet.
+Pauli-weight histogram (2026-12-14, user's request: the minimum-singlet mode for the scar init, the maximum-singlet
+mode for the z-Néel init, steady state subtracted): `ed` now also writes `pw0 … pwL` per mode, W_k(w) = Σ_{|P|=w} r_P² of
+the mode's part of ρ₀, X_k = c_k R_k (2 Re(c_k R_k) for a pair), r_P = Tr(X_k P); NaN at γ = 0; the steady-state row
+gives ρ_ss = 𝟙/2^L (W(0) = 1), every other mode is traceless (W(0) = 0), so ρ_ss + X_k has W_ss + W_k. New check
+printed (channels without feed): Re λ = γ Σ_P d_P |v_P|² (H part antisymmetric), xyz: ⟨w⟩ = −Re λ/(4γ) exactly.
+Runs (WSL, binary `~/target_scars_win/release/ed`, built from the Windows checkout with MKL_LIB_DIR=~/anaconda3/lib):
+`data/pauli_weight/run.sh` → `spectrum_L<L>_chxyz_g<γ>[_initneel].csv`, scar L = 4, 5, 6 and Néel L = 4, 6, the 16 lspec γ,
+80 runs exit 0 (L = 6 ≈ 25 s each), check ≤ 9e-14; against the old spectra in data/: eigenvalues 1e-10, cr_re 7e-11,
+same selected modes. `fit_min_singlet_mode.pick_mode` (the selection rule, now a function; `select_modes` reproduces
+`min_singlet_modes.csv` to 6e-17) and `plot_scripts/plot_mode_pauli_weight.py` → `data/pauli_weight/mode_pauli_weight.csv`
+(init, L, γ, w, W_ss, W_rho, W_mode, p = shape) and `mode_pauli_weight_<scar|neel>.png`. Results (shape p(w)): scar
+L = 4 all at w = 2 (p(2) = 1.0000, every γ: the −8γ mode); L = 5 p(2) = 0.956 (γ = 0.01) → 0.9999 (10); L = 6 p(2) = 0.770,
+p(4) = 0.144 (γ = 0.01) → p(2) = 0.976 (1), 0.9994 (10); odd w small (p(3) ≤ 0.035). Néel max L = 4 p(2) = 0.98 – 0.9999;
+L = 6 p(2) = 0.48, p(4) = 0.34 (γ = 0.01), 0.71 (1), 0.99 (10). Outliers with p(1) ≈ 0.33 – 0.35 and p(3) ≈ 0.17 – 0.27
+(scar L = 5 γ = 0.5, Néel L = 4 γ = 1; milder scar L = 6 γ = 0.5, p(1) = 0.047): the selected mode is within 0.009,
+0.008, 0.006 of another eigenvalue there (avoided crossing, tower weight 0.36 instead of 0.77 at scar L = 5), so it is a
+mixed mode at that γ.
+Same day: `ed --init` takes a comma list (`--init minus-x,neel`): one dgeev, one CSV per initial state (the γ > 0
+spectrum checks printed once; `--single-pair` takes one init). L = 6, γ = 0.1: 31 s for both against ≈ 25 s for one,
+output identical to the separate runs (difference 0). The cluster generator (`CHANNEL=xyz`) runs `--init minus-x,neel` at
+L = 8 (two CSVs per job, `_initneel` for the Néel one; skipped only if both exist) and `minus-x` at L = 7 (Néel needs
+even L); `CHANNEL=z` stays scar only; the L = 4 test also stops if the binary writes no `pw` columns. xyz batch at the
+limits: 16 × 2 + 16 × 24 = 416 node-hours; the real cost comes from the L = 7 calibration. Tested: dry run of both channels,
+and the body of a generated L = 8 job run at L = 4 in WSL (writes both files, a second start skips them).
+γ → 0 limit of the selected modes (same day, scratch `gamma0_limit.py`, not in the repo): at fixed L the real modes
+become energy-diagonal, eigenvectors of K_nm = Σ_{j,α} |⟨E_n|σ^α_j|E_m⟩|² − 3L δ_nm with Re λ/γ = κ = −4⟨w⟩ (valid for
+γ ≪ level spacing of H: 1.3e-2, 2.5e-4, 1.0e-4 at L = 6, 10, 12). L = 6 equals the ED at γ = 1e-10 (κ = −9.965, singlet
+0.1492). Scar min: κ = −9.97, −14.97, −21.98, ⟨w⟩ = 2.49, 3.74, 5.50 (L = 6, 10, 12), overlap with the traceless tower
+projector 0.88, 0.12, 0.99 (at L = 10 the selection picks another mode, the same one for both inits; the tower weight is
+shared there). Néel max: ⟨w⟩ = 3.06, 3.74, 3.95, tower overlap ≈ 0, p(w > 6) = 0.084, p(w > 8) = 0.003 at L = 12.
+Traceless tower projector, exact: W(w) = C(L,w)(L+1)²/(w+1) for even w, 0 for odd (from Tr_Ā P_sym = (L+1)/(k+1) P_sym^(k)
+and inclusion–exclusion; matches L = 6, 10, 12), ⟨w⟩ → (L − 1)/2, p(w > 8) = 0.02, 0.23, 0.59 at L = 12, 16, 20. So the
+scar mode at γ → 0 is long (no fixed weight cut), the Néel (thermal) mode short (w ≤ 8 enough to L = 12).
+`rust/src/bin/ed_gamma0.rs` (same day, written, not built or tested, not in build.rs): the γ → 0 rate matrix for the
+cluster (L ≤ 16, ≈ 56 · 4^L bytes; U0†U1 zgemm + U0†U0 zherk per site). Then the user asked for finite γ as well (L → ∞
+and γ → 0 do not commute).
+Finite γ (2026-12-14/15): `scripts/finite_gamma_modes.py L w_max [--k 80]` (sparse 𝓛 on the Pauli strings with |P| ≤ w_max,
+xyz; shift-invert eigs with a dense LU, a sparse LU fills in completely already at L = 7; left and right vectors, selection as
+`fit_min_singlet_mode.pick_mode`; σ follows the selected mode from γ = 10 down to 0.01; n ≤ 22000 on the laptop) →
+`data/finite_gamma/modes_L<L>_w<w>.csv`; Hamiltonians L = 4 … 12 in `data/finite_gamma/ham/` (= the existing ones where
+present; L = 4, 5, 7, 8, 9, 11 also copied to data/), γ → 0 logs `data/finite_gamma/gamma0_*.log` (κ for L = 4 … 12),
+queue `run_queue.sh`. Checks: L = 4, 5, 6 exact equal to the dense ED at every γ (selected Re λ and singlet value). Done:
+L = 7 exact (scar only), L = 8 w ≤ 4 and w ≤ 5, L = 9 w ≤ 4; L = 10 w ≤ 4 stopped at γ = 2 by the 2 h background limit (no
+CSV). `plot_scripts/plot_finite_gamma_modes.py` → `finite_gamma_modes.png/.csv`: user's choice of axes, |Re λ| − 8γ against
+γ, linear axes (no Re λ/γ, no log), γ → 0 lines (|κ_L| − 8)γ dotted. Results: scar excess peaks at γ ≈ 0.5: 0.06, 0.25, 0.66
+(L = 5, 6, 7), 0.67 (L = 8, 9 with w ≤ 4), 0.81 (L = 8 w ≤ 5); Néel excess ≈ 2.0 – 2.2 at γ ≈ 1 – 2 (L = 6, 8); both ∝ 1/γ at
+large γ. Cut error from L = 8 (scar Re λ/γ, w ≤ 4 against w ≤ 5): 2.2 at γ = 0.01, 0.9 (0.1), 0.27 (0.5), 0.06 (1), < 0.02 at
+γ ≥ 2: w ≤ 4 is reliable only for γ ≳ 1; at γ = 0.01 w ≤ 5 gives −13.38 (scar), −13.72 (Néel) against the γ → 0 value
+−13.21 (both inits pick the same mode at γ → 0, L = 8), w ≤ 5 itself not checked (the L = 8 dense ED will).
+Cluster version (2026-12-15, same script): basis enumerated from the supports (no 4^L arrays; M identical), dense LU in
+place (Fortran order), eigensolver = restarted block shift-invert Krylov (`krylov_eigs`: `--blocks 4` blocks of
+k + max(20, k/2) vectors, Rayleigh–Ritz on (𝓛 − σ)⁻¹, BLAS-3 solves; ARPACK's one-vector solves would read the whole
+LU per step), `--tol 1e-6` relative residual against the sparse 𝓛 (floor ≈ 1e-8 – 1e-7 from the LU round-off; no
+convergence after `--max-cycles 20` = WARNING, not an error), `--out`, `--max-dim`, CSV rewritten after every (γ, init)
+and a rerun continues from it; new columns seconds, solves, residual. L = 6 exact against the ARPACK file: selected
+Re λ to 2e-11, singlet to 1.5e-9 at every γ (also where the largest residual of the k modes was 5e-5). Leonardo batch
+`data/bashes/finite_gamma/` (untracked; `make_finite_gamma_jobs.sh`, README.md; venv `$HOME/venv_scars` with numpy ≥ 2,
+scipy, pandas; Hamiltonians from the `hamiltonian` binary into `data/finite_gamma/ham/`): fg_ref (L = 8 w ≤ 5 … 8,
+L = 9 w ≤ 5, calibration), fg_w4 (L = 10, 11 full grid, L = 12 – 14 at W4_GAMMAS = 10 5 2 1), fg_L10w5, fg_L11w5
+(n = 143 980, 199 GB), fg_L15w4, fg_L16w4 (n = 163 669, 252 GB). Estimate with assumed rates (LU 2, solves 1 TFLOP/s,
+30 000 columns per (γ, init)): 4.8 + 21 node-h. Not submitted.
 - Exact method: ρ = 2^(−L) Σ_P r_P P with r_P = Tr[ρ P] real. The generator is a real matrix: the Hamiltonian part is antisymmetric, dephasing is diagonal, −2γ per site carrying σˣ or σʸ. Only translation orbits of Pauli strings are kept (one orthonormal vector per orbit O of size p_O, coordinate √p_O · r_O); dimension ≈ 4^L / L. Time stepping is a Taylor series of exp(𝓛 dt) summed to round-off, in substeps with row-sum norm ‖𝓛 dt_sub‖_∞ ≤ 4 (`SUBSTEP_NORM`). The matrix-vector product is limited by memory bandwidth (no speedup beyond ≈ 4 threads on the laptop). The orbit code is limited to L ≤ 12 by the orbit table (full basis: L ≤ 14, see above).
 - Trajectory H (`trajectory.rs`): Pauli terms grouped by flip mask x (101 masks for 600 strings at L = 20), so ψ(t ^ x)
   is read once per group; H ψ is split over threads from 2^15 amplitudes on. e^{−iH τ}: Taylor substeps with
